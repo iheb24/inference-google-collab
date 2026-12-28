@@ -50,6 +50,16 @@ Deep dive: [docs/state-of-a100-late-2026.md](docs/state-of-a100-late-2026.md).
 | Round 3 — Qwen4-35B-A3B | A100 80GB | ~42 min | ~5.3 | `runai_streamer` + Engram CPU offload → identical sweep → MTP ablation → 20-prompt sanity |
 | Report + `runtime.unassign()` | A100 80GB | ~1 min | ~0.1 | Verifies SHA-256 manifest, renders PNG charts + Markdown, flushes Drive, kills VM |
 
+### Running While Repo Is Private vs. Public
+
+1. **Open the notebook in Colab:** Use `File → Open notebook → GitHub`, tick **Include private repos**, and authorize your GitHub account once. (The direct Colab badge links work after the repo is made public or once browser GitHub OAuth is authorized.)
+2. **Allow the Colab VM to `git clone`:** Add a fine-grained GitHub PAT (scoped to `vllm-google-collab` only, `Contents: Read-only`) in **Colab Secrets** (key icon on the left sidebar) named `GITHUB_TOKEN`. Both notebooks pass it via an in-memory HTTP header so it is never written to `.git/config` or printed in tracebacks.
+3. **Publish when validated:**
+   ```bash
+   gh repo edit iheb24/vllm-google-collab --visibility public --accept-visibility-change-consequences
+   ```
+   No notebook changes are needed—once public, the notebooks automatically fall back to plain `git clone` when `GITHUB_TOKEN` is unset.
+
 ---
 
 ## 4. Colab A100 80GB Availability & Support Reality Check
