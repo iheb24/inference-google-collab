@@ -1,0 +1,33 @@
+id: qwen3_8_27b_w4a16_40gb
+display_name: "Qwen3.8-27B (W4A16 Marlin — 40GB Fallback)"
+architecture: "Dense Hybrid Attention (4-bit weight-only Marlin)"
+tier: "fallback_40gb"
+backend: "stock_vllm"
+model_repo: "Qwen/Qwen3.8-27B-W4A16-AWQ"
+served_model_name: "qwen3.8-27b-w4a16"
+quantization_note: "Fallback W4A16 compressed-tensors/AWQ (~18.5 GB VRAM) for explicitly approved A100 40GB runs"
+estimated_vram_gb: 19.5
+estimated_host_ram_gb: 16.0
+vllm_args:
+  - "--trust-remote-code"
+  - "--load-format"
+  - "runai_streamer"
+  - "--kv-cache-dtype"
+  - "bfloat16"
+  - "--tensor-parallel-size"
+  - "1"
+  - "--max-model-len"
+  - "32768"
+  - "--gpu-memory-utilization"
+  - "0.90"
+  - "--enable-chunked-prefill"
+  - "--enable-prefix-caching"
+  - "--reasoning-parser"
+  - "qwen3"
+  - "--enable-auto-tool-choice"
+  - "--tool-call-parser"
+  - "qwen3_coder"
+mtp_speculative_config:
+  method: "mtp"
+  num_speculative_tokens: 2
+engine_warning: "FALLBACK_A100_40GB_USER_APPROVED: Uses W4A16 quantization and 32K max context instead of native BF16 64K."

@@ -1,0 +1,27 @@
+# Python / virtualenvs
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local caches & third-party clones
+.cache/
+.third_party/
+hf_cache/
+
+# Run outputs & logs
+results/runs/
+*.log
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+*.swp

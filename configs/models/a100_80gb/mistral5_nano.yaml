@@ -1,0 +1,47 @@
+id: mistral5_nano_95b_a100
+display_name: "Mistral 5 Nano (95B / 6.7B Active)"
+architecture: "MoE (Hybrid Sparse + Linear Attention, built-in MTP)"
+tier: "a100_80gb"
+backend: "patched_vllm_hf_stream"
+plugin_repo: "computator1200/NemoChonk-Nano-95B-A7B-A100-vLLM"
+plugin_dir: ".third_party/nemochonk_a100_vllm"
+model_repo: "mistralai/NemoChonk-Nano-95B-A7B-Preview"
+served_model_name: "mistral5-nano"
+quantization_note: "Official MXFP4 routed experts + FP8 layers executed via SM80 Marlin patch; streamed HTTP->VRAM (no disk write)"
+estimated_vram_gb: 63.1
+estimated_host_ram_gb: 24.0
+vllm_args:
+  - "--tokenizer-mode"
+  - "mistral"
+  - "--config-format"
+  - "mistral"
+  - "--tensor-parallel-size"
+  - "1"
+  - "--gpu-memory-utilization"
+  - "0.92"
+  - "--max-model-len"
+  - "65536"
+  - "--compilation-config"
+  - '{"cudagraph_mode":"PIECEWISE"}'
+  - "--limit-mm-per-prompt"
+  - '{"image":0}'
+  - "--enable-auto-tool-choice"
+  - "--tool-call-parser"
+  - "mistral"
+  - "--reasoning-parser"
+  - "mistral"
+mtp_speculative_config:
+  method: "mtp"
+  num_speculative_tokens: 3
+bare_metal_override:
+  backend: "stock_vllm"
+  model_repo: "xfalcox/NemoChonk-Nano-95B-A7B-Preview-Ampere-Mixed"
+  note: "Use with local NVMe + ToyBox456/vllm-ml5-fitq SM80 patches for Humming MXFP4xINT8 experts + W8A8 dense layers."
+  extra_vllm_args:
+    - "--load-format"
+    - "runai_streamer"
+    - "--model-loader-extra-config"
+    - '{"concurrency": 16}'
+notes:
+  - "PIECEWISE cudagraph mode prevents stale sequence-length caching inside the PyTorch sparse MQA indexer on SM80."
+  - "Vision encoder disabled (--limit-mm-per-prompt image:0) on Colab to preserve VRAM headroom for concurrency sweeps."

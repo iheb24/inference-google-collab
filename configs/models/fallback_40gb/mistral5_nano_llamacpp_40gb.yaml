@@ -1,0 +1,27 @@
+id: mistral5_nano_llamacpp_40gb
+display_name: "Mistral 5 Nano (llama-server --cpu-moe — 40GB Fallback)"
+architecture: "MoE (MXFP4_MOE GGUF, cold routed experts offloaded to host RAM)"
+tier: "fallback_40gb"
+backend: "llamacpp_server"
+model_repo: "ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF"
+served_model_name: "mistral5-nano-40gb"
+quantization_note: "MXFP4_MOE GGUF (~54 GB) split across 40GB VRAM + 83 GiB host RAM via --cpu-moe"
+estimated_vram_gb: 34.0
+estimated_host_ram_gb: 48.0
+server_binary: "llama-server"
+llamacpp_args:
+  - "-hf"
+  - "ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF:MXFP4_MOE"
+  - "--alias"
+  - "mistral5-nano-40gb"
+  - "--ctx-size"
+  - "32768"
+  - "--n-gpu-layers"
+  - "99"
+  - "--cpu-moe"
+  - "--flash-attn"
+  - "on"
+  - "--jinja"
+engine_warning: "40GB fallback uses llama-server --cpu-moe because 63.1GB vLLM weights exceed 40GB single-GPU VRAM"
+notes:
+  - "Not directly apples-to-apples with vLLM 80GB runs: PCIe MoE offloading bounds single-stream and batched decode."
