@@ -174,7 +174,7 @@ def enforce_guard(
 ) -> GuardDecision:
     """Enforce A100 80GB policy with explicit opt-in approval required for A100 40GB."""
     root = repo_root or Path.cwd()
-    out = console or Console(stderr=True)
+    out = console or Console()
     hw_class = classify_tier(hw)
 
     if hw_class == "A100_80GB":
@@ -210,6 +210,7 @@ def enforce_guard(
                 "Anything else aborts to protect your CCUs."
             )
             out.print(Panel(warning_text, title="A100 80GB Unavailable — Explicit Approval Gate"))
+            sys.stdout.flush()
             try:
                 answer = input_fn(f"Confirmation [{EXACT_APPROVAL_PHRASE} / abort]: ").strip()
             except EOFError:
@@ -281,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Inject a synthetic nvidia-smi CSV line (for dry-run/CI testing).",
     )
     args = parser.parse_args(argv)
-    console = Console(stderr=True)
+    console = Console()
 
     try:
         hw = probe_hardware(injected_csv=args.simulate_smi)
