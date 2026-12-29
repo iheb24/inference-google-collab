@@ -25,6 +25,11 @@ from a100_arena.gpu_guard import (
     probe_hardware,
 )
 from a100_arena.launcher import build_launch_command
+from a100_arena.live_host import (
+    extract_trycloudflare_url,
+    generate_temp_api_key,
+    resolve_mistral5_config_for_tier,
+)
 from a100_arena.provenance import build_provenance_manifest, verify_provenance_manifest
 from a100_arena.report import generate_report
 from a100_arena.sanity_eval import load_sanity_dataset, run_sanity_eval
@@ -273,7 +278,21 @@ def _check_launch_matrix(repo_root: Path) -> ValidationCheck:
             if not mtp:
                 assert "--speculative-config" not in cmd
             count += 1
-    return ValidationCheck("Command & Env Matrix", True, f"{count}/{count} combinations resolved cleanly (hf_transfer scrubbed)")
+        cmd_auth, _, _ = build_launch_command(cfg, mtp_enabled=False, api_key="sk-test-123")
+        assert "--api-key" in cmd_auth and "sk-test-123" in cmd_auth
+    assert generate_temp_api_key().startswith("sk-mistral5-")
+    assert (
+        extract_trycloudflare_url("INF + https://fast-cat-123.trycloudflare.com +")
+        == "https://fast-cat-123.trycloudflare.com"
+    )
+    assert resolve_mistral5_config_for_tier("A100_80GB_NATIVE", repo_root).is_file()
+    assert resolve_mistral5_config_for_tier("G4_BLACKWELL_96GB_NATIVE", repo_root).is_file()
+    assert resolve_mistral5_config_for_tier("FALLBACK_A100_40GB_USER_APPROVED", repo_root).is_file()
+    return ValidationCheck(
+        "Command & Env Matrix",
+        True,
+        f"{count}/{count} combos + --api-key + live_host helpers verified (hf_transfer scrubbed)",
+    )
 
 
 def _check_end_to_end_mock_pipeline(repo_root: Path) -> ValidationCheck:
@@ -390,6 +409,7 @@ def _check_notebooks_and_shell(repo_root: Path) -> ValidationCheck:
     nb_paths = [
         repo_root / "notebooks" / "00_cpu_preflight.ipynb",
         repo_root / "notebooks" / "01_a100_vllm_arena.ipynb",
+        repo_root / "notebooks" / "02_mistral5_nano_live_host.ipynb",
     ]
     parsed_cells = 0
     for nb_path in nb_paths:

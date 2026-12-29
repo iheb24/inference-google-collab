@@ -29,3 +29,17 @@ def test_a100_arena_notebook_valid_and_auto_unassigns():
     assert "finally:" in all_src
     assert "runtime.unassign()" in all_src
     assert "setup_colab_fast.sh" in all_src
+
+
+def test_mistral5_live_host_notebook_valid_and_secured():
+    nb = _load_nb("notebooks/02_mistral5_nano_live_host.ipynb")
+    assert nb["nbformat"] == 4
+    assert nb["metadata"]["colab"]["machine_shape"] == "hm"
+    assert len(nb["cells"]) == 6
+    all_src = "\n".join("".join(c["source"]) for c in nb["cells"])
+    assert "generate_temp_api_key" in all_src
+    assert "CloudflareQuickTunnel" in all_src
+    assert "MAX_SESSION_MINUTES" in all_src
+    assert "401, 403" in all_src
+    assert "finally:" in all_src
+    assert "runtime.unassign()" in all_src

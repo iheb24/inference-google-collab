@@ -58,6 +58,12 @@ def build_env(
     return env, warnings
 
 
+def _redact_api_key(cmd: list[str], api_key: str | None) -> list[str]:
+    if not api_key:
+        return list(cmd)
+    return ["<REDACTED_API_KEY>" if token == api_key else token for token in cmd]
+
+
 def build_launch_command(
     cfg: ModelConfig,
     *,
@@ -65,10 +71,12 @@ def build_launch_command(
     host: str = "127.0.0.1",
     port: int = 8000,
     bare_metal: bool = False,
+    api_key: str | None = None,
     base_env: dict[str, str] | None = None,
 ) -> tuple[list[str], dict[str, str], list[str]]:
     """Return (command_argv, env_dict, warnings) for the given model config and options."""
     env, warnings = build_env(cfg, base_env=base_env)
+    auth_args = ["--api-key", api_key] if api_key else []
 
     if bare_metal and cfg.bare_metal_override is not None:
         override = cfg.bare_metal_override
@@ -86,6 +94,7 @@ def build_launch_command(
             "--served-model-name",
             cfg.served_model_name,
             *base_args,
+            *auth_args,
         ]
         if mtp_enabled and cfg.mtp_speculative_config is not None:
             cmd.extend(
@@ -106,6 +115,7 @@ def build_launch_command(
             "--port",
             str(port),
             *cfg.llamacpp_args,
+            *auth_args,
         ]
         return cmd, env, warnings
 
@@ -117,6 +127,7 @@ def build_launch_command(
         "--served-model-name",
         cfg.served_model_name,
         *cfg.vllm_args,
+        *auth_args,
     ]
     if mtp_enabled and cfg.mtp_speculative_config is not None:
         common_args.extend(
@@ -154,6 +165,7 @@ class ManagedModelServer:
         host: str = "127.0.0.1",
         port: int = 8000,
         bare_metal: bool = False,
+        api_key: str | None = None,
         log_path: Path | None = None,
         startup_timeout_s: float = 900.0,
     ) -> None:
@@ -162,6 +174,7 @@ class ManagedModelServer:
         self.host = host
         self.port = port
         self.bare_metal = bare_metal
+        self.api_key = api_key
         self.log_path = log_path or Path(
             f"server_{cfg.id}_{'mtp_on' if mtp_enabled else 'mtp_off'}.log"
         )
@@ -178,6 +191,7 @@ class ManagedModelServer:
     def _wait_ready(self) -> float:
         t0 = time.perf_counter()
         deadline = t0 + self.startup_timeout_s
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         with httpx.Client(timeout=5.0) as client:
             while time.perf_counter() < deadline:
                 if self.proc is not None and self.proc.poll() is not None:
@@ -188,7 +202,7 @@ class ManagedModelServer:
                 try:
                     r_health = client.get(f"{self.base_url}/health")
                     if r_health.status_code == 200:
-                        r_models = client.get(f"{self.base_url}/v1/models")
+                        r_models = client.get(f"{self.base_url}/v1/models", headers=headers)
                         if r_models.status_code == 200:
                             return round(time.perf_counter() - t0, 2)
                 except httpx.HTTPError:
@@ -206,12 +220,14 @@ class ManagedModelServer:
             host=self.host,
             port=self.port,
             bare_metal=self.bare_metal,
+            api_key=self.api_key,
         )
         self.warnings = warnings
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         fh = self.log_path.open("w", encoding="utf-8")
         self._log_fh = fh
-        fh.write(f"# Command: {shlex.join(cmd)}\n")
+        redacted = _redact_api_key(cmd, self.api_key)
+        fh.write(f"# Command: {shlex.join(redacted)}\n")
         for w in warnings:
             fh.write(f"# WARNING: {w}\n")
         fh.flush()
@@ -270,6 +286,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Apply bare_metal_override (e.g. NVMe + Ampere-Mixed checkpoint for Mistral 5 Nano).",
     )
     parser.add_argument(
+        "--api-key",
+        default=None,
+        help="Optional bearer API key enforced by vLLM / llama-server (redacted in logs and dry-run output).",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Print resolved command and env vars without starting the server.",
@@ -284,12 +305,14 @@ def main(argv: list[str] | None = None) -> int:
         host=args.host,
         port=args.port,
         bare_metal=args.bare_metal,
+        api_key=args.api_key,
     )
 
     for w in warnings:
         print(f"[WARNING] {w}", file=sys.stderr)
 
     if args.dry_run:
+        redacted = _redact_api_key(cmd, args.api_key)
         output = {
             "model_id": cfg.id,
             "backend": cfg.bare_metal_override.backend
@@ -297,13 +320,14 @@ def main(argv: list[str] | None = None) -> int:
             else cfg.backend,
             "mtp_enabled": mtp_enabled,
             "bare_metal": args.bare_metal,
+            "api_key_enabled": bool(args.api_key),
             "env": {
                 "HF_XET_HIGH_PERFORMANCE": env["HF_XET_HIGH_PERFORMANCE"],
                 "NEMOCHONK_PLUGIN_DIR": env.get("NEMOCHONK_PLUGIN_DIR"),
                 "deprecated_hf_transfer_present": "HF_HUB_ENABLE_HF_TRANSFER" in env,
             },
-            "command_argv": cmd,
-            "command_shell": shlex.join(cmd),
+            "command_argv": redacted,
+            "command_shell": shlex.join(redacted),
         }
         print(json.dumps(output, indent=2))
         return 0

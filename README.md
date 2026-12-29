@@ -2,7 +2,9 @@
 
 [![Open 00 CPU Preflight in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/00_cpu_preflight.ipynb) **00 CPU Preflight (0 CCU)**
 &nbsp;&nbsp;
-[![Open 01 A100 80GB vLLM Arena in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/01_a100_vllm_arena.ipynb) **01 A100 80GB vLLM Arena**
+[![Open 01 A100 80GB vLLM Arena in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/01_a100_vllm_arena.ipynb) **01 Benchmark Arena**
+&nbsp;&nbsp;
+[![Open 02 Mistral 5 Nano Live Host in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/02_mistral5_nano_live_host.ipynb) **02 Mistral 5 Nano Live Host (Temp API Key)**
 
 Showcase and reproducible benchmark harness for running **late-2026 frontier open-weight models** on a single **NVIDIA A100 80GB (`sm_80`)** — starting from a ~2-hour Google Colab Pro run (`~15–18 CCUs`) and migrating cleanly to bare-metal A100 servers.
 
@@ -52,6 +54,12 @@ Deep dive: [docs/state-of-a100-late-2026.md](docs/state-of-a100-late-2026.md).
 | Round 2 — Qwen3.8-27B BF16 | A100 80GB | ~42 min | ~5.3 | `runai_streamer` load → identical sweep → MTP ablation → 20-prompt sanity |
 | Round 3 — Qwen4-35B-A3B | A100 80GB | ~42 min | ~5.3 | `runai_streamer` + Engram CPU offload → identical sweep → MTP ablation → 20-prompt sanity |
 | Report + `runtime.unassign()` | A100 80GB | ~1 min | ~0.1 | Verifies SHA-256 manifest, renders PNG charts + Markdown, flushes Drive, kills VM |
+
+### Choosing Which Colab Notebook to Run
+
+- **`notebooks/00_cpu_preflight.ipynb` (0 CCU):** Run `!python3 scripts/validate_all_cpu.py`, check `HF_TOKEN`, and verify repo access on a free CPU runtime.
+- **`notebooks/01_a100_vllm_arena.ipynb` (Benchmark Suite):** Automated 3-model Triad sweep (`fast_validation_profile.yaml` default, or `arena_profile.yaml` full run), MTP ablation, 20-prompt quality check, SHA-256 provenance manifest, PNG charts, and automatic `runtime.unassign()`.
+- **`notebooks/02_mistral5_nano_live_host.ipynb` (Single-Model Live Hosting):** Hosts **only Mistral 5 Nano (95B / 6.7B active)** behind a freshly generated temporary bearer API key (`sk-mistral5-...`) + ephemeral `trycloudflare.com` HTTPS tunnel (streaming SSE ready), with an auth check (`401`/`403` unauth vs `200` bearer), a 60-minute TTL watchdog, and one-click `runtime.unassign()`. Works automatically on **A100 80GB**, **G4 96GB**, or explicitly approved **A100 40GB**.
 
 ### Running While Repo Is Private vs. Public
 
