@@ -16,8 +16,12 @@ from typing import Literal
 from rich.console import Console
 from rich.panel import Panel
 
-TierStatus = Literal["A100_80GB_NATIVE", "FALLBACK_A100_40GB_USER_APPROVED"]
-HardwareClass = Literal["A100_80GB", "A100_40GB", "UNSUPPORTED"]
+TierStatus = Literal[
+    "A100_80GB_NATIVE",
+    "G4_BLACKWELL_96GB_NATIVE",
+    "FALLBACK_A100_40GB_USER_APPROVED",
+]
+HardwareClass = Literal["A100_80GB", "G4_96GB", "A100_40GB", "UNSUPPORTED"]
 
 EXIT_CODE_40GB_REJECTED = 42
 EXIT_CODE_UNSUPPORTED = 43
@@ -159,6 +163,8 @@ def classify_tier(hw: HardwareInfo) -> HardwareClass:
     name_upper = hw.gpu_name.upper()
     if "A100" in name_upper and hw.vram_mib >= 75000:
         return "A100_80GB"
+    if ("RTX PRO 6000" in name_upper or "BLACKWELL" in name_upper) and hw.vram_mib >= 88000:
+        return "G4_96GB"
     if "A100" in name_upper and 36000 <= hw.vram_mib < 75000:
         return "A100_40GB"
     return "UNSUPPORTED"
@@ -186,6 +192,15 @@ def enforce_guard(
             approved_via="native_80gb",
         )
 
+    if hw_class == "G4_96GB":
+        return GuardDecision(
+            hardware=hw,
+            hardware_class=hw_class,
+            tier_status="G4_BLACKWELL_96GB_NATIVE",
+            config_dir=root / "configs" / "models" / "g4_blackwell_96gb",
+            approved_via="native_g4_96gb",
+        )
+
     if hw_class == "A100_40GB":
         fallback_dir = root / "configs" / "models" / "fallback_40gb"
         if approve_40gb_flag:
@@ -204,7 +219,7 @@ def enforce_guard(
                 "Trade-offs if you continue on 40GB fallback:\n"
                 "  • Qwen3.8-27B drops from unquantized BF16 (64K) -> W4A16 Marlin (32K)\n"
                 "  • Qwen4-35B-A3B caps context at 32K and MTP draft tokens at 2\n"
-                "  • Mistral 5 Nano switches from vLLM hf_stream -> llama-server --cpu-moe\n"
+                "  • Mistral 5 Nano switches from vLLM hf_stream -> llama-server --moe-cache-fit (UD-Q4_K_XL)\n"
                 "  • Provenance manifest will be stamped [bold]FALLBACK_A100_40GB_USER_APPROVED[/bold]\n\n"
                 f"To explicitly approve, type [bold green]{EXACT_APPROVAL_PHRASE}[/bold green]. "
                 "Anything else aborts to protect your CCUs."
@@ -233,7 +248,8 @@ def enforce_guard(
 
     raise GuardAbortError(
         f"Unsupported GPU allocated: {hw.gpu_name} ({hw.vram_mib} MiB VRAM). "
-        "This suite requires an NVIDIA A100 80GB (or explicitly approved A100 40GB).",
+        "This suite requires an NVIDIA A100 80GB, G4 (RTX PRO 6000 96GB), "
+        "or explicitly approved A100 40GB.",
         exit_code=EXIT_CODE_UNSUPPORTED,
     )
 

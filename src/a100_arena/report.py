@@ -155,6 +155,14 @@ def generate_report(run_dir: Path) -> Path:
                 "",
             ]
         )
+    elif tier == "G4_BLACKWELL_96GB_NATIVE":
+        lines.extend(
+            [
+                "> **INFO:** This run executed on **Colab G4 (NVIDIA RTX PRO 6000 Blackwell 96GB, `sm_120`)**.",
+                "> Do not conflate Blackwell (`sm_120`) numbers with Ampere A100 (`sm_80`) baselines.",
+                "",
+            ]
+        )
 
     # Cold-start table
     lines.extend(

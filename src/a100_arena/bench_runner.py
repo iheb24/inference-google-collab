@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -128,6 +129,7 @@ def benchmark_single_model(
             port=port,
             bare_metal=bare_metal,
             log_path=log_on,
+            startup_timeout_s=cfg.startup_timeout_s,
         ) as srv:
             model_record["cold_start_seconds"]["mtp_on" if mtp_available else "default"] = (
                 srv.cold_start_seconds
@@ -253,6 +255,7 @@ def benchmark_single_model(
                 port=port,
                 bare_metal=bare_metal,
                 log_path=log_off,
+                startup_timeout_s=cfg.startup_timeout_s,
             ) as srv_off:
                 model_record["cold_start_seconds"]["mtp_off"] = srv_off.cold_start_seconds
                 out.print(f"[green]MTP-OFF server healthy in {srv_off.cold_start_seconds}s[/green]")
@@ -292,6 +295,25 @@ def benchmark_single_model(
     return out_path, telem_summary
 
 
+def _purge_hf_hub_cache(console: Console) -> None:
+    """Remove downloaded Hugging Face model folders between runs to stay within Colab's ~200 GB disk."""
+    env_hub = os.environ.get("HF_HUB_CACHE")
+    if env_hub:
+        hub_dir = Path(env_hub)
+    else:
+        hf_home = Path(os.environ.get("HF_HOME") or (Path.home() / ".cache" / "huggingface"))
+        hub_dir = hf_home / "hub"
+    if not hub_dir.is_dir():
+        return
+    removed = 0
+    for child in hub_dir.iterdir():
+        if child.is_dir() and child.name.startswith("models--"):
+            shutil.rmtree(child, ignore_errors=True)
+            removed += 1
+    if removed:
+        console.print(f"[dim]Purged {removed} cached HF model dir(s) from {hub_dir}.[/dim]")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="a100-bench",
@@ -320,6 +342,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--use-vllm-bench", action="store_true")
     parser.add_argument("--approve-40gb-fallback", action="store_true")
     parser.add_argument("--interactive", action="store_true")
+    parser.add_argument(
+        "--purge-hf-cache-between-models",
+        action="store_true",
+        help="Delete models--* directories from HF hub cache between models to avoid Colab's ~200 GB disk wall.",
+    )
     args = parser.parse_args(argv)
 
     console = Console(stderr=True)
@@ -348,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     result_files: list[Path] = []
     telemetry_by_model: dict[str, dict[str, Any]] = {}
 
-    for m_path in model_paths:
+    for idx, m_path in enumerate(model_paths):
         cfg = load_model_config(m_path)
         res_file, telem = benchmark_single_model(
             cfg,
@@ -362,6 +389,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         result_files.append(res_file)
         telemetry_by_model[cfg.id] = telem
+        if args.purge_hf_cache_between_models and idx < len(model_paths) - 1:
+            _purge_hf_hub_cache(console)
 
     manifest = build_provenance_manifest(
         tier_status=decision.tier_status,

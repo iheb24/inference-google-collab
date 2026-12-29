@@ -74,8 +74,20 @@ def test_l4_aborts_unsupported(tmp_path: Path):
     assert exc_info.value.exit_code == EXIT_CODE_UNSUPPORTED
 
 
+SMI_G4_96GB = "NVIDIA RTX PRO 6000 Blackwell Server Edition, GPU-g4, 97887, 600.0, 580.82.07, 98.00.12.00.01, P0, 2617, 14001"
+
+
+def test_g4_blackwell_96gb_passes_natively(tmp_path: Path):
+    hw = probe_hardware(injected_csv=SMI_G4_96GB, host_ram_gib=167.0)
+    assert classify_tier(hw) == "G4_96GB"
+    decision = enforce_guard(hw, repo_root=tmp_path)
+    assert decision.tier_status == "G4_BLACKWELL_96GB_NATIVE"
+    assert decision.config_dir == tmp_path / "configs" / "models" / "g4_blackwell_96gb"
+
+
 def test_guard_cli_exit_codes():
     assert guard_main(["--simulate-smi", SMI_A100_80GB]) == 0
+    assert guard_main(["--simulate-smi", SMI_G4_96GB]) == 0
     assert guard_main(["--simulate-smi", SMI_A100_40GB]) == EXIT_CODE_40GB_REJECTED
     assert (
         guard_main(["--simulate-smi", SMI_A100_40GB, "--approve-40gb-fallback"]) == 0

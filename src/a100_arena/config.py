@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, model_validator
 
 
 class SpeculativeConfig(BaseModel):
@@ -25,7 +25,7 @@ class ModelConfig(BaseModel):
     id: str
     display_name: str
     architecture: str = ""
-    tier: Literal["a100_80gb", "fallback_40gb"] = "a100_80gb"
+    tier: Literal["a100_80gb", "g4_blackwell_96gb", "fallback_40gb"] = "a100_80gb"
     backend: Literal["stock_vllm", "patched_vllm_hf_stream", "llamacpp_server"] = "stock_vllm"
     model_repo: str
     served_model_name: str
@@ -34,6 +34,7 @@ class ModelConfig(BaseModel):
     quantization_note: str = ""
     estimated_vram_gb: float = Field(gt=0)
     estimated_host_ram_gb: float = Field(ge=0, default=16.0)
+    startup_timeout_s: float = Field(gt=0, default=900.0)
     vllm_args: list[str] = Field(default_factory=list)
     server_binary: str = "llama-server"
     llamacpp_args: list[str] = Field(default_factory=list)
@@ -42,21 +43,26 @@ class ModelConfig(BaseModel):
     engine_warning: str | None = None
     notes: list[str] = Field(default_factory=list)
 
-    @field_validator("vllm_args")
-    @classmethod
-    def forbid_blackwell_nvfp4_kv(cls, args: list[str]) -> list[str]:
-        for i, arg in enumerate(args):
-            if arg == "--kv-cache-dtype" and i + 1 < len(args):
-                if "nvfp4" in args[i + 1].lower():
+    @model_validator(mode="after")
+    def forbid_blackwell_nvfp4_kv_on_sm80(self) -> ModelConfig:
+        if self.tier not in {"a100_80gb", "fallback_40gb"}:
+            return self
+        arg_lists = [self.vllm_args]
+        if self.bare_metal_override is not None:
+            arg_lists.append(self.bare_metal_override.extra_vllm_args)
+        for args in arg_lists:
+            for i, arg in enumerate(args):
+                if arg == "--kv-cache-dtype" and i + 1 < len(args):
+                    if "nvfp4" in args[i + 1].lower():
+                        raise ValueError(
+                            "Blackwell-only --kv-cache-dtype nvfp4 is forbidden on Ampere (sm_80) A100. "
+                            "Use 'fp8' or 'bfloat16'."
+                        )
+                if "nvfp4" in arg.lower() and "kv-cache-dtype" in arg.lower():
                     raise ValueError(
-                        "Blackwell-only --kv-cache-dtype nvfp4 is forbidden on Ampere (sm_80) A100. "
-                        "Use 'fp8' or 'bfloat16'."
+                        "Blackwell-only --kv-cache-dtype nvfp4 is forbidden on Ampere (sm_80) A100."
                     )
-            if "nvfp4" in arg.lower() and "kv-cache-dtype" in arg.lower():
-                raise ValueError(
-                    "Blackwell-only --kv-cache-dtype nvfp4 is forbidden on Ampere (sm_80) A100."
-                )
-        return args
+        return self
 
 
 class WarmupConfig(BaseModel):

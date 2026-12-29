@@ -1,7 +1,21 @@
 #!/usr/bin/env bash
-# Fast ~60-90s Colab provisioning script for A100 (sm_80) vLLM Arena.
-# Preserves Colab's system CUDA/PyTorch ABI where possible and enables hf_xet.
+# Fast ~60-90s Colab provisioning script for A100 (sm_80) / G4 Blackwell (sm_120) vLLM Arena.
+# Pass --with-llamacpp (used automatically on A100 40GB fallback) to build CUDA llama-server
+# for Mistral 5 Nano UD-Q4_K_XL --moe-cache-fit.
 set -euo pipefail
+
+WITH_LLAMACPP=0
+for arg in "$@"; do
+  case "$arg" in
+    --with-llamacpp)
+      WITH_LLAMACPP=1
+      ;;
+    *)
+      echo "Unknown flag: $arg" >&2
+      exit 2
+      ;;
+  esac
+done
 
 T0=$(date +%s)
 echo "==> [1/5] Checking host toolchain (gcc for Triton, git, python)..."
@@ -31,6 +45,27 @@ if [ ! -d "$PLUGIN_DIR/.git" ]; then
   git clone --depth 1 https://huggingface.co/computator1200/NemoChonk-Nano-95B-A7B-A100-vLLM "$PLUGIN_DIR"
 else
   git -C "$PLUGIN_DIR" pull --ff-only || true
+fi
+
+if [ "$WITH_LLAMACPP" -eq 1 ]; then
+  echo "==> [4b] Building llama-server (CUDA sm_80, LLAMA_CURL=ON) for A100 40GB --moe-cache-fit fallback..."
+  if ! command -v llama-server >/dev/null 2>&1; then
+    if ! command -v cmake >/dev/null 2>&1 || [ ! -f /usr/include/curl/curl.h ]; then
+      apt-get update -qq && apt-get install -y -qq cmake libcurl4-openssl-dev >/dev/null
+    fi
+    LLAMA_DIR=".third_party/llama.cpp"
+    if [ ! -d "$LLAMA_DIR/.git" ]; then
+      git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$LLAMA_DIR"
+    fi
+    cmake -S "$LLAMA_DIR" -B "$LLAMA_DIR/build" \
+      -DGGML_CUDA=ON \
+      -DCMAKE_CUDA_ARCHITECTURES=80 \
+      -DLLAMA_CURL=ON \
+      -DCMAKE_BUILD_TYPE=Release
+    cmake --build "$LLAMA_DIR/build" --config Release --target llama-server -j"$(nproc)"
+    ln -sf "$(pwd)/$LLAMA_DIR/build/bin/llama-server" /usr/local/bin/llama-server
+  fi
+  echo "    llama-server ready at: $(command -v llama-server)"
 fi
 
 echo "==> [5/5] Configuring modern Xet high-performance transfers (replacing deprecated hf_transfer)..."

@@ -1,0 +1,38 @@
+id: mistral5_nano_95b_g4
+display_name: "Mistral 5 Nano (95B / 6.7B Active — G4 Blackwell 96GB)"
+architecture: "MoE (Hybrid Sparse + Linear Attention, built-in MTP, sm_120)"
+tier: "g4_blackwell_96gb"
+backend: "stock_vllm"
+model_repo: "mistralai/NemoChonk-Nano-95B-A7B-Preview"
+served_model_name: "mistral5-nano"
+quantization_note: "Official MXFP4 routed experts + FP8 layers on stock vLLM (96 GB GDDR7 Blackwell G4, zero Ampere patches)"
+estimated_vram_gb: 63.1
+estimated_host_ram_gb: 24.0
+vllm_args:
+  - "--tokenizer-mode"
+  - "mistral"
+  - "--config-format"
+  - "mistral"
+  - "--load-format"
+  - "mistral"
+  - "--tensor-parallel-size"
+  - "1"
+  - "--gpu-memory-utilization"
+  - "0.90"
+  - "--max-model-len"
+  - "65536"
+  - "--compilation-config"
+  - '{"cudagraph_mode":"PIECEWISE"}'
+  - "--limit-mm-per-prompt"
+  - '{"image":0}'
+  - "--enable-auto-tool-choice"
+  - "--tool-call-parser"
+  - "mistral"
+  - "--reasoning-parser"
+  - "mistral"
+mtp_speculative_config:
+  method: "mtp"
+  num_speculative_tokens: 3
+notes:
+  - "Runs natively in 96 GB GDDR7 VRAM on Colab G4 (RTX PRO 6000 Blackwell, sm_120) with stock vLLM."
+  - "Pass --purge-hf-cache-between-models on Colab to stay safely below the ~200 GB ephemeral disk ceiling."

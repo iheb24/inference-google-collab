@@ -136,6 +136,7 @@ def run_sanity_eval(
     temperature: float = 0.0,
     max_tokens: int = 768,
     timeout_s: float = 120.0,
+    transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
     """Run all sanity prompts synchronously against /v1/chat/completions and score accuracy."""
     items = load_sanity_dataset(dataset_path)
@@ -144,7 +145,7 @@ def run_sanity_eval(
     results: list[dict[str, Any]] = []
     by_category: dict[str, dict[str, int]] = {}
 
-    with httpx.Client(timeout=timeout_s) as client:
+    with httpx.Client(timeout=timeout_s, transport=transport) as client:
         for item in items:
             cat = item["category"]
             by_category.setdefault(cat, {"passed": 0, "total": 0})

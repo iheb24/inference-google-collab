@@ -51,5 +51,7 @@ def test_40gb_llamacpp_fallback_command():
     )
     cmd, _, warnings = build_launch_command(cfg, mtp_enabled=False)
     assert cmd[0] == "llama-server"
-    assert "--cpu-moe" in cmd
+    assert "--moe-cache-fit" in cmd
+    assert "--cache-ram" in cmd
+    assert any("UD-Q4_K_XL" in a for a in cmd)
     assert any("llama-server" in w for w in warnings)

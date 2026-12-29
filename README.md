@@ -18,7 +18,10 @@ Showcase and reproducible benchmark harness for running **late-2026 frontier ope
 | **Qwen3.8-27B** (`Qwen/Qwen3.8-27B`) | 27B dense, Gated DeltaNet + full attention, built-in MTP | 100% stock vLLM + `runai_streamer` (`BF16`) | ~55.0 GB HBM | Zero-patch, unquantized dense control baseline |
 | **Qwen4-35B-A3B** (`IteraCompute/Swift-Qwen4-35B-A3B-MXFP4`) | 35B MoE (**3B active**) + 20B PLE N-gram Engram + 2B MTP | Stock vLLM + `runai_streamer` + `--kv-cache-dtype fp8` + `--engram-config '{"cpu_offload":true}'` | ~34 GB VRAM + ~22 GB pinned host RAM | Shows how conditional memory offloading beats the 80 GB VRAM ceiling |
 
-* **Explicit-Approval 40GB Fallback:** If Colab assigns an A100 40GB instead of 80GB, `a100-guard` **aborts and releases the VM** (exit code `42`) to protect your CCUs. Continuing requires either passing `--approve-40gb-fallback` or typing exact string `APPROVE-40GB` interactively, switching to `configs/models/fallback_40gb/` and stamping `FALLBACK_A100_40GB_USER_APPROVED` into the provenance manifest.
+* **3-Tier Auto-Detection (`a100-guard`):**
+  - **A100 80GB (`sm_80`):** Runs `configs/models/a100_80gb/` (All-vLLM Ampere Triad).
+  - **G4 96GB (`RTX PRO 6000 Blackwell, sm_120`):** Runs `configs/models/g4_blackwell_96gb/` (All-vLLM stock Blackwell Triad; `Qwen4-35B-A3B-FP8` with `--moe-backend marlin` to avoid `sm_120` TMA grouped-GEMM bugs, optional `NVFP4` comment toggle).
+  - **A100 40GB (explicit `APPROVE-40GB` gate):** Aborts & unassigns by default (`exit 42`). If explicitly approved via `--approve-40gb-fallback` or typing `APPROVE-40GB`, switches to `configs/models/fallback_40gb/` (`Mistral 5 Nano` via `llama-server --moe-cache-fit` on `UD-Q4_K_XL`, no MTP, 1200s load timeout + `vLLM` for `Qwen3.8-27B W4A16` & `Qwen4-35B-A3B`), auto-builds CUDA `llama-server` via `--with-llamacpp`, and stamps `FALLBACK_A100_40GB_USER_APPROVED` into provenance.
 * **Bare-Metal Mistral 5 Nano Path:** Passing `--bare-metal` switches Mistral 5 Nano from `computator1200` `hf_stream` to `xfalcox/NemoChonk-Nano-95B-A7B-Preview-Ampere-Mixed` + `runai_streamer` (intended for local NVMe + `ToyBox456/vllm-ml5-fitq` SM80 patches). See [colab-to-bare-metal.md](docs/colab-to-bare-metal.md).
 
 ---
@@ -79,14 +82,20 @@ Practical options when you need guaranteed A100 80GB availability:
 ```bash
 uv venv
 uv pip install -e ".[dev]"
+.venv/bin/python3 scripts/validate_all_cpu.py   # End-to-end offline CPU check (0 GPU / 0 CCU)
 .venv/bin/pytest -v
+
+# Fast CCU-saving validation profile (~35-45 min across all 3 models + disk purge)
+# Default in 01_a100_vllm_arena.ipynb: configs/benchmarks/fast_validation_profile.yaml
+# Full production sweep:               configs/benchmarks/arena_profile.yaml
 
 # Dry-run launch commands (no GPU required)
 .venv/bin/a100-serve --config configs/models/a100_80gb/mistral5_nano.yaml --mtp on --dry-run
-.venv/bin/a100-serve --config configs/models/a100_80gb/qwen3_8_27b_bf16.yaml --mtp off --dry-run
-.venv/bin/a100-serve --config configs/models/a100_80gb/qwen4_35b_a3b.yaml --mtp on --dry-run
+.venv/bin/a100-serve --config configs/models/g4_blackwell_96gb/qwen4_35b_a3b.yaml --mtp on --dry-run
+.venv/bin/a100-serve --config configs/models/fallback_40gb/mistral5_nano_llamacpp_40gb.yaml --mtp off --dry-run
 
-# Simulate the explicit-approval 40GB guard
+# Simulate the 3-tier guard (80GB, G4 96GB, 40GB reject/approve)
+.venv/bin/a100-guard --simulate-smi "NVIDIA RTX PRO 6000 Blackwell Server Edition,GPU-g4,97887,600.0,580.82,98.00,P0,2617,14001"
 .venv/bin/a100-guard --simulate-smi "NVIDIA A100-SXM4-40GB,GPU-000,40960,400.0,550.90,92.00.25.00.01,P0,1410,1215"
 ```
 

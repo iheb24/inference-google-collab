@@ -49,6 +49,31 @@ def test_all_40gb_fallback_configs_load_and_tag_warnings():
         cfg = load_model_config(p)
         assert cfg.tier == "fallback_40gb"
         assert cfg.engine_warning
+    m40 = load_model_config(configs_dir / "mistral5_nano_llamacpp_40gb.yaml")
+    assert "--moe-cache-fit" in m40.llamacpp_args
+    assert m40.startup_timeout_s == 1200.0
+    assert m40.mtp_speculative_config is None
+
+
+def test_all_g4_blackwell_configs_load():
+    configs_dir = REPO_ROOT / "configs" / "models" / "g4_blackwell_96gb"
+    paths = sorted(configs_dir.glob("*.yaml"))
+    assert len(paths) == 3
+    for p in paths:
+        cfg = load_model_config(p)
+        assert cfg.tier == "g4_blackwell_96gb"
+        assert cfg.backend == "stock_vllm"
+    # Verify nvfp4 KV is permitted on Blackwell sm_120 schema
+    nvfp4_cfg = ModelConfig(
+        id="g4_nvfp4",
+        display_name="G4 NVFP4",
+        tier="g4_blackwell_96gb",
+        model_repo="org/model",
+        served_model_name="g4-nvfp4",
+        estimated_vram_gb=25.0,
+        vllm_args=["--kv-cache-dtype", "nvfp4"],
+    )
+    assert nvfp4_cfg.tier == "g4_blackwell_96gb"
 
 
 def test_nvfp4_kv_cache_rejected_on_sm80():
@@ -80,3 +105,7 @@ def test_arena_profile_loads():
     assert profile.mtp_ablation.enabled is True
     assert profile.slos.ttft_ms == 1500.0
     assert profile.slos.tpot_ms == 40.0
+
+    fast = load_arena_profile(REPO_ROOT / "configs" / "benchmarks" / "fast_validation_profile.yaml")
+    assert fast.concurrency_sweep.concurrencies == [1, 8, 32]
+    assert fast.mtp_ablation.enabled is True

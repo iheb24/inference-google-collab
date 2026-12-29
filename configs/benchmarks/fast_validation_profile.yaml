@@ -1,0 +1,40 @@
+name: "fast_validation_profile"
+description: "CCU-saving ~35-45 min validation sweep covering concurrency, 16K prefill, MTP ablation, and 20-prompt sanity."
+
+warmup:
+  num_requests: 4
+  input_tokens: 512
+  output_tokens: 64
+
+concurrency_sweep:
+  concurrencies: [1, 8, 32]
+  input_tokens: 1024
+  output_tokens: 384
+  prompts_per_level: 12
+  bust_prefix_cache: true
+
+long_context_probe:
+  concurrencies: [1]
+  input_tokens: 16384
+  output_tokens: 256
+  prompts_per_level: 4
+  bust_prefix_cache: true
+
+mtp_ablation:
+  enabled: true
+  concurrencies: [1, 8]
+  input_tokens: 1024
+  output_tokens: 384
+  prompts_per_level: 8
+  modes: ["mtp_on", "mtp_off"]
+
+slos:
+  ttft_ms: 1500.0
+  tpot_ms: 40.0
+  itl_ms: 45.0
+
+sanity_eval:
+  dataset_path: "prompts/sanity_eval_20.jsonl"
+  temperature: 0.0
+  max_tokens: 768
+  timeout_seconds: 120.0
