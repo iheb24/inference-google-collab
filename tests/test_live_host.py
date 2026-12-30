@@ -9,7 +9,7 @@ import httpx
 import pytest
 from rich.console import Console
 
-from a100_arena.chat_client import stream_chat_turn
+from a100_arena.chat_client import normalize_base_url, stream_chat_turn
 from a100_arena.config import load_model_config
 from a100_arena.launcher import _redact_api_key, build_launch_command
 from a100_arena.live_host import (
@@ -110,3 +110,12 @@ def test_chat_client_handles_reasoning_empty_choices_and_timings():
     assert res["reasoning"] == "Hmm "
     assert res["output_tokens"] == 120
     assert res["tok_per_s"] == 70.3
+
+
+def test_normalize_base_url():
+    expected = "https://demo.run.pinggy-free.link/v1"
+    assert normalize_base_url("https://demo.run.pinggy-free.link") == expected
+    assert normalize_base_url("https://demo.run.pinggy-free.link/") == expected
+    assert normalize_base_url("https://demo.run.pinggy-free.link/v1") == expected
+    assert normalize_base_url("https://demo.run.pinggy-free.link/v1/chat/completions") == expected
+    assert normalize_base_url("https://demo.run.pinggy-free.link/v1/models") == expected

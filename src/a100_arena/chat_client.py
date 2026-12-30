@@ -13,6 +13,18 @@ import httpx
 from rich.console import Console
 
 
+def normalize_base_url(base_url: str) -> str:
+    """Accept host, /v1, /v1/chat/completions, or /v1/models and return canonical .../v1."""
+    cleaned = base_url.strip().rstrip("/")
+    for suffix in ("/v1/chat/completions", "/chat/completions", "/v1/models", "/models"):
+        if cleaned.endswith(suffix):
+            cleaned = cleaned[: -len(suffix)].rstrip("/")
+            break
+    if not cleaned.endswith("/v1"):
+        cleaned = f"{cleaned}/v1"
+    return cleaned
+
+
 def detect_first_model_id(
     base_url: str,
     api_key: str,
@@ -20,7 +32,7 @@ def detect_first_model_id(
     timeout_s: float = 15.0,
     transport: httpx.BaseTransport | None = None,
 ) -> str:
-    url = f"{base_url.rstrip('/')}/models"
+    url = f"{normalize_base_url(base_url)}/models"
     with httpx.Client(timeout=timeout_s, transport=transport) as client:
         resp = client.get(url, headers={"Authorization": f"Bearer {api_key}"})
         resp.raise_for_status()
@@ -45,7 +57,7 @@ def stream_chat_turn(
 ) -> dict[str, Any]:
     """Stream one chat completion turn cleanly, handling reasoning chunks & empty choices."""
     out = console or Console()
-    url = f"{base_url.rstrip('/')}/chat/completions"
+    url = f"{normalize_base_url(base_url)}/chat/completions"
     payload = {
         "model": model_name,
         "messages": messages,
@@ -164,7 +176,8 @@ def main(argv: list[str] | None = None) -> int:
         console.print("[red]Error:[/red] pass --base-url and --api-key (or set A100_BASE_URL / A100_API_KEY).")
         return 2
 
-    model_name = args.model or detect_first_model_id(args.base_url, args.api_key)
+    base_url = normalize_base_url(args.base_url)
+    model_name = args.model or detect_first_model_id(base_url, args.api_key)
     messages: list[dict[str, str]] = []
     if args.system:
         messages.append({"role": "system", "content": args.system})
@@ -172,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.once is not None:
         messages.append({"role": "user", "content": args.once})
         stream_chat_turn(
-            base_url=args.base_url,
+            base_url=base_url,
             api_key=args.api_key,
             model_name=model_name,
             messages=messages,
@@ -184,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     console.print(
-        f"[bold green]Connected to {model_name}[/bold green] ({args.base_url}) "
+        f"[bold green]Connected to {model_name}[/bold green] ({base_url}) "
         "— type [bold]/clear[/bold] to reset, [bold]exit[/bold] or Ctrl-D to quit.\n"
     )
     while True:
@@ -207,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         console.print("[bold cyan]Model >[/bold cyan] ", end="")
         try:
             result = stream_chat_turn(
-                base_url=args.base_url,
+                base_url=base_url,
                 api_key=args.api_key,
                 model_name=model_name,
                 messages=messages,
