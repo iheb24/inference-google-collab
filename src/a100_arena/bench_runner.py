@@ -317,7 +317,7 @@ def _purge_hf_hub_cache(console: Console) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="a100-bench",
-        description="Run the A100 vLLM Arena benchmark suite with provenance & GPU guard.",
+        description="Run the A100 & G4 vLLM Arena benchmark suite with provenance & GPU guard.",
     )
     parser.add_argument(
         "--profile",
@@ -349,7 +349,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    console = Console(stderr=True)
+    console = Console()
     started_at = datetime.now(timezone.utc).isoformat()
     try:
         hw = probe_hardware()

@@ -1,116 +1,135 @@
-# Late-2026 A100 (`sm_80`) vLLM Arena & Bare-Metal Migration Toolkit
+# Late-2026 A100 & G4 (`sm_80` / `sm_120`) vLLM Arena & Bare-Metal Toolkit
 
 [![Open 00 CPU Preflight in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/00_cpu_preflight.ipynb) **00 CPU Preflight (0 CCU)**
 &nbsp;&nbsp;
-[![Open 01 A100 80GB vLLM Arena in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/01_a100_vllm_arena.ipynb) **01 Benchmark Arena**
+[![Open 01 A100 & G4 vLLM Arena in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/01_a100_g4_vllm_arena.ipynb) **01 A100 & G4 Arena**
 &nbsp;&nbsp;
-[![Open 02 Mistral 5 Nano Live Host in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/02_mistral5_nano_live_host.ipynb) **02 Mistral 5 Nano Live Host (Temp API Key)**
+[![Open 02 Mistral 5 Nano Live Host in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/02_mistral5_nano_live_host.ipynb) **02 Mistral 5 Nano Live Host**
 
-Showcase and reproducible benchmark harness for running **late-2026 frontier open-weight models** on a single **NVIDIA A100 80GB (`sm_80`)** — starting from a ~2-hour Google Colab Pro run (`~15–18 CCUs`) and migrating cleanly to bare-metal A100 servers.
+Reproducible benchmark harness and live-hosting toolkit for running **late-2026 frontier open-weight models** (`Mistral 5 Nano`, `Qwen3.8-27B`, `Qwen4-35B-A3B`) on Google Colab (**A100 80GB**, **G4 96GB Blackwell**, or explicitly approved **A100 40GB fallback**) and migrating cleanly to bare-metal servers.
 
-> Most late-2026 model cards (`Mistral 5`, `Qwen 4`) ship recipes assuming **Hopper (`sm_90`)** or **Blackwell (`sm_100`)** native `FP8`/`NVFP4` Tensor Cores. This repo shows *why* stock recipes break on Ampere (`sm_80`), how to run an **apples-to-apples All-vLLM Triad** inside 80 GB VRAM, and how to prove every number is credible.
-
----
-
-## 1. The All-vLLM Triad (A100 80GB)
-
-| Model | Architecture | Serving Path (Colab Default) | Weight Footprint | Why It's in the Arena |
-| :--- | :--- | :--- | :--- | :--- |
-| **Mistral 5 Nano** (`NemoChonk-Nano-95B-A7B-Preview`) | 95.2B MoE (**6.7B active**), hybrid sparse + linear attention, built-in MTP | SM80-patched vLLM (`computator1200`) + zero-disk `hf_stream` + `PIECEWISE` CUDA graphs | ~63.1 GB streamed straight HTTP → VRAM | Tests Frontier Sparse MoE on A100 with zero ephemeral disk write |
-| **Qwen3.8-27B** (`Qwen/Qwen3.8-27B`) | 27B dense, Gated DeltaNet + full attention, built-in MTP | 100% stock vLLM + `runai_streamer` (`BF16`) | ~55.0 GB HBM | Zero-patch, unquantized dense control baseline |
-| **Qwen4-35B-A3B** (`IteraCompute/Swift-Qwen4-35B-A3B-MXFP4`) | 35B MoE (**3B active**) + 20B PLE N-gram Engram + 2B MTP | Stock vLLM + `runai_streamer` + `--kv-cache-dtype fp8` + `--engram-config '{"cpu_offload":true}'` | ~34 GB VRAM + ~22 GB pinned host RAM | Shows how conditional memory offloading beats the 80 GB VRAM ceiling |
-
-* **3-Tier Auto-Detection (`a100-guard`):**
-  - **A100 80GB (`sm_80`):** Runs `configs/models/a100_80gb/` (All-vLLM Ampere Triad).
-  - **G4 96GB (`RTX PRO 6000 Blackwell, sm_120`):** Runs `configs/models/g4_blackwell_96gb/` (All-vLLM stock Blackwell Triad; `Qwen4-35B-A3B-FP8` with `--moe-backend marlin` to avoid `sm_120` TMA grouped-GEMM bugs, optional `NVFP4` comment toggle).
-  - **A100 40GB (explicit `APPROVE-40GB` gate):** Aborts & unassigns by default (`exit 42`). If explicitly approved via `--approve-40gb-fallback` or typing `APPROVE-40GB`, switches to `configs/models/fallback_40gb/` (`Mistral 5 Nano` via `llama-server --moe-cache-fit` on `UD-Q4_K_XL`, no MTP, 1200s load timeout + `vLLM` for `Qwen3.8-27B W4A16` & `Qwen4-35B-A3B`), auto-builds CUDA `llama-server` via `--with-llamacpp`, and stamps `FALLBACK_A100_40GB_USER_APPROVED` into provenance.
-* **Bare-Metal Mistral 5 Nano Path:** Passing `--bare-metal` switches Mistral 5 Nano from `computator1200` `hf_stream` to `xfalcox/NemoChonk-Nano-95B-A7B-Preview-Ampere-Mixed` + `runai_streamer` (intended for local NVMe + `ToyBox456/vllm-ml5-fitq` SM80 patches). See [colab-to-bare-metal.md](docs/colab-to-bare-metal.md).
+> **Validated Live Status (Dec 2026):**
+> - **A100 40GB fallback (`llama-server --moe-cache-fit`, `UD-Q4_K_XL`)** — **Validated live** with `Mistral 5 Nano` behind `PinggySSHTunnel` + temporary bearer key at **~70–80 tok/s** (`a100-chat` streaming + `curl | jq`).
+> - **A100 80GB (`sm_80` vLLM)** & **G4 96GB (`sm_120` Blackwell vLLM)** — Fully validated offline via `a100-validate-cpu` and ready for live Colab runs when GPUs are available.
 
 ---
 
-## 2. Roofline Intuition (Why Every Flag Matters on `sm_80`)
-
-At low batch size, autoregressive LLM decoding is **HBM2e bandwidth-bound**, not FLOP-bound:
-
-$$\text{Theoretical Decode Ceiling} \approx \frac{2039\text{ GB/s (A100-SXM4 HBM2e)}}{\text{Active Weight Bytes Read per Step}}$$
-
-- **Weight-only Marlin (`MXFP4`/`W4A16`)** shrinks weight traffic 4× while dequantizing in registers into `BF16` Tensor Cores (`312 TFLOPS`).
-- **Native MTP (`num_speculative_tokens: 3`)** verifies 3 draft tokens in a *single* weight read, unlocking idle Tensor Cores. This repo runs an automated **`MTP=3` vs. `MTP=off` ablation** for every model.
-- **Host-RAM Engram Offload (`--engram-config '{"cpu_offload":true}'`)** pins Qwen4's static 20B N-gram lookup table in host RAM via PCIe UVA instead of wasting ~20–40 GB of HBM.
-- **No `nvfp4` KV cache on SM80:** Config validation in `src/a100_arena/config.py` explicitly rejects `--kv-cache-dtype nvfp4`.
-- **`hf_xet` replaces `hf_transfer`:** `HF_HUB_ENABLE_HF_TRANSFER=1` was deprecated/removed in `huggingface_hub` v1.0+. This repo scrubs it and sets `HF_XET_HIGH_PERFORMANCE=1` alongside `hf_stream` / `runai_streamer`.
-
-Deep dive: [docs/state-of-a100-late-2026.md](docs/state-of-a100-late-2026.md).
-
----
-
-## 3. Colab Budget & 2h 15m (~17 CCU) Runbook
-
-| Step | Runtime | Est. Time | Est. CCU | What Happens |
-| :--- | :--- | ---: | ---: | :--- |
-| `00_cpu_preflight.ipynb` | Free CPU | ~3 min | **0** | Verifies `HF_TOKEN`, gated repos, mounts Drive (`<100 MB` outputs only), runs `--dry-run` |
-| Guard + `setup_colab_fast.sh` | A100 + High-RAM | ~3 min | ~0.4 | Asserts A100 80GB (`a100-guard`), installs `vllm[runai]` nightly via `uv`, clones SM80 patch |
-| Round 1 — Mistral 5 Nano | A100 80GB | ~42 min | ~5.3 | `hf_stream` load → warmup → concurrency & 16K sweep → MTP ablation → 20-prompt sanity |
-| Round 2 — Qwen3.8-27B BF16 | A100 80GB | ~42 min | ~5.3 | `runai_streamer` load → identical sweep → MTP ablation → 20-prompt sanity |
-| Round 3 — Qwen4-35B-A3B | A100 80GB | ~42 min | ~5.3 | `runai_streamer` + Engram CPU offload → identical sweep → MTP ablation → 20-prompt sanity |
-| Report + `runtime.unassign()` | A100 80GB | ~1 min | ~0.1 | Verifies SHA-256 manifest, renders PNG charts + Markdown, flushes Drive, kills VM |
-
-### Choosing Which Colab Notebook to Run
-
-- **`notebooks/00_cpu_preflight.ipynb` (0 CCU):** Run `!python3 scripts/validate_all_cpu.py`, check `HF_TOKEN`, and verify repo access on a free CPU runtime.
-- **`notebooks/01_a100_vllm_arena.ipynb` (Benchmark Suite):** Automated 3-model Triad sweep (`fast_validation_profile.yaml` default, or `arena_profile.yaml` full run), MTP ablation, 20-prompt quality check, SHA-256 provenance manifest, PNG charts, and automatic `runtime.unassign()`.
-- **`notebooks/02_mistral5_nano_live_host.ipynb` (Single-Model Live Hosting):** Hosts **only Mistral 5 Nano (95B / 6.7B active)** behind a freshly generated temporary bearer API key (`sk-mistral5-...`) + instant wildcard-DNS **Pinggy SSH HTTPS tunnel** (`free.pinggy.io` over TCP `443`, zero DNS lag, works with `a100-chat`, clean `curl | jq`, and Python `httpx`/`openai`). Uses `--llamacpp-only` on 40 GB fallback (skipping unused `vLLM`), idempotent Cell 3 tunnel refresh, auth check (`401`/`403` unauth vs `200` bearer), 60-minute TTL watchdog, and one-click `runtime.unassign()`.
-
-### Running While Repo Is Private vs. Public
-
-1. **Open the notebook in Colab:** Use `File → Open notebook → GitHub`, tick **Include private repos**, and authorize your GitHub account once. (The direct Colab badge links work after the repo is made public or once browser GitHub OAuth is authorized.)
-2. **Allow the Colab VM to `git clone`:** Add a fine-grained GitHub PAT (scoped to `vllm-google-collab` only, `Contents: Read-only`) in **Colab Secrets** (key icon on the left sidebar) named `GITHUB_TOKEN`. Both notebooks pass it via an in-memory HTTP header so it is never written to `.git/config` or printed in tracebacks.
-3. **Publish when validated:**
-   ```bash
-   gh repo edit iheb24/vllm-google-collab --visibility public --accept-visibility-change-consequences
-   ```
-   No notebook changes are needed—once public, the notebooks automatically fall back to plain `git clone` when `GITHUB_TOKEN` is unset.
-
----
-
-## 4. Colab A100 80GB Availability & Support Reality Check
-
-> **Should you contact Google Colab Support to reserve an A100 80GB?**
-> **No.** Consumer Colab plans (**Pro** / **Pro+**) allocate GPUs from a shared spot-like pool — Google Colab Support does **not** manually reserve specific GPU SKUs or guarantee capacity for individual Pro accounts.
-
-Practical options when you need guaranteed A100 80GB availability:
-1. **Colab Pro `High-RAM` toggle (separate from personal GCP quotas):** Colab Pro/AI Pro draws from Google's shared Colab pool—completely independent of personal GCP accounts, which are commonly hard-capped at a single 24 GB L4 GPU globally. Always select **A100 + High-RAM** (`machine_shape: "hm"`, which maps to `a2-ultragpu-1g` 80 GB VRAM, ~167 GiB RAM). Let `a100-guard` abort immediately if Colab falls back to 40 GB (`a2-highgpu-1g`) and retry off-peak, or explicitly type `APPROVE-40GB` to run the 40 GB fallback configs.
-2. **Zero-Quota Dedicated / Bare-Metal A100 80GB Clouds (100% pure `vLLM`):** When Colab's A100 80GB pool is busy, spin up an on-demand A100 80GB with zero quota negotiation on specialist GPU clouds (RunPod, Lambda, Vast.ai, Verda/DataCrunch, or Crusoe) and run the exact same raw `vLLM` stack via `deploy/bare-metal/docker-compose.yml` or `a100-bench --bare-metal`.
-3. **24 GB L4 Pipeline Smoke-Test (Tip):** If you already have a single 24 GB L4 VM (or Colab L4), you can dry-test any custom `<14B` `vLLM` model YAML against `a100-serve`, `sse_bench`, and `sanity_eval` before spending A100 80GB compute units.
-
----
-
-## 5. Quickstart (Local Validation & CLI)
+## 1. Local Setup (Laptop / CI — 0 GPU Required)
 
 ```bash
-uv venv
-uv pip install -e ".[dev]"
-.venv/bin/python3 scripts/validate_all_cpu.py   # End-to-end offline CPU check (0 GPU / 0 CCU)
-.venv/bin/pytest -v
+git clone https://github.com/iheb24/vllm-google-collab.git
+cd vllm-google-collab
+uv sync --extra dev
 
-# Fast CCU-saving validation profile (~35-45 min across all 3 models + disk purge)
-# Default in 01_a100_vllm_arena.ipynb: configs/benchmarks/fast_validation_profile.yaml
-# Full production sweep:               configs/benchmarks/arena_profile.yaml
-
-# Dry-run launch commands (no GPU required)
-.venv/bin/a100-serve --config configs/models/a100_80gb/mistral5_nano.yaml --mtp on --dry-run
-.venv/bin/a100-serve --config configs/models/g4_blackwell_96gb/qwen4_35b_a3b.yaml --mtp on --dry-run
-.venv/bin/a100-serve --config configs/models/fallback_40gb/mistral5_nano_llamacpp_40gb.yaml --mtp off --dry-run
-
-# Simulate the 3-tier guard (80GB, G4 96GB, 40GB reject/approve)
-.venv/bin/a100-guard --simulate-smi "NVIDIA RTX PRO 6000 Blackwell Server Edition,GPU-g4,97887,600.0,580.82,98.00,P0,2617,14001"
-.venv/bin/a100-guard --simulate-smi "NVIDIA A100-SXM4-40GB,GPU-000,40960,400.0,550.90,92.00.25.00.01,P0,1410,1215"
+# Run all 6 offline validation stages (configs, guard, launch matrix, mock E2E, notebooks/shell, markdown pointers)
+uv run a100-validate-cpu
+uv run pytest -v
 ```
 
 ---
 
-## 6. Documentation Map
+## 2. Workflow A — Host Mistral 5 Nano on Colab & Chat with `a100-chat`
 
-- [docs/state-of-a100-late-2026.md](docs/state-of-a100-late-2026.md) — SM80 hardware reality, Marlin kernels, `PIECEWISE` graphs, MTP, Engram UVA, `hf_xet`
-- [docs/colab-to-bare-metal.md](docs/colab-to-bare-metal.md) — 4 virtualization differences, SXM4 vs PCIe, Docker Compose, NVMe + NUMA tuning
+Use [notebooks/02_mistral5_nano_live_host.ipynb](notebooks/02_mistral5_nano_live_host.ipynb) to spin up a private temporary HTTPS endpoint for **Mistral 5 Nano (95B / 6.7B active)** and talk to it from your laptop.
+
+### Step 1: Add Colab Secrets (🔑 icon in Colab left sidebar)
+- `GITHUB_TOKEN`: Fine-grained PAT scoped to this repo (`Contents: Read-only`) — **required only while the repo is private**.
+- `HF_TOKEN`: Optional for public repos, recommended to avoid Hugging Face rate limits.
+- `TEMP_VLLM_API_KEY`: Optional custom bearer key (if unset, Cell 3 generates a random unambiguous `sk-mistral5-...` key with no `0`/`O`/`1`/`I`/`l`).
+
+### Step 2: Open & Run in Colab
+1. Open [notebooks/02_mistral5_nano_live_host.ipynb](notebooks/02_mistral5_nano_live_host.ipynb) (`File → Open notebook → GitHub`, check **Include private repos** while private).
+2. Select **`Runtime → Change runtime type`**:
+   - **G4 GPU** (`RTX PRO 6000 Blackwell`, 96 GB — runs stock `vLLM`) **or**
+   - **A100 GPU + High-RAM** (`80 GB` — runs SM80-patched `vLLM`; if downgraded to `40 GB`, type `APPROVE-40GB` in Cell 1 to approve `llama-server --moe-cache-fit` via `--llamacpp-only`).
+3. Run **Cells 1 → 3** in order (do **not** click `Run all`, because Cell 5 immediately shuts everything down!).
+   - Cell 2 streams live setup logs (`--llamacpp-only` skips installing `vLLM` on 40 GB fallback).
+   - Cell 3 starts the server, opens an instant wildcard-DNS **Pinggy SSH HTTPS tunnel** (`free.pinggy.io` over TCP `443`), verifies `401`/`403` unauth rejection + `200` public auth probe, and prints your exact `uv run a100-chat` and `curl` commands.
+   - *Re-running Cell 3 is idempotent:* if the server is already up on port `8000`, it keeps your warm model & API key and only refreshes the Pinggy tunnel in ~3 seconds.
+
+### Step 3: Connect Locally with `a100-chat` or `curl`
+Run from your local repo root (replace URL and key with what Cell 3 printed):
+
+```bash
+# Interactive multi-turn chat (auto-detects model name; accepts host, /v1, or full URL)
+uv run a100-chat \
+  --base-url "https://<your-tunnel>.run.pinggy-free.link/v1" \
+  --api-key "<your-sk-mistral5-key>"
+
+# Useful flags:
+#   --show-thinking     Stream dimmed reasoning tokens live
+#   --once "Hello!"     Single-turn run (clean demo screenshots)
+#   /clear              Reset conversation history inside interactive mode
+```
+
+Clean non-streaming `curl` (no raw SSE chunk spam):
+
+```bash
+curl -sS "https://<your-tunnel>.run.pinggy-free.link/v1/chat/completions" \
+  -H "Authorization: Bearer <your-sk-mistral5-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"mistral5-nano-40gb","stream":false,"messages":[{"role":"user","content":"Explain in 3 bullets why MoE models run fast on A100."}]}' \
+  | jq -r '.choices[0].message.content'
+```
+
+### Step 4: Stop Billing
+Run **Cell 5** (or let Cell 4's `MAX_SESSION_MINUTES = 60` watchdog expire) to terminate the tunnel, stop the server, and call `runtime.unassign()`.
+
+---
+
+## 3. Workflow B — Run the A100 & G4 Benchmark Arena
+
+Use [notebooks/01_a100_g4_vllm_arena.ipynb](notebooks/01_a100_g4_vllm_arena.ipynb) to benchmark the full 3-model Triad (`Mistral 5 Nano`, `Qwen3.8-27B`, `Qwen4-35B-A3B`) with **MTP=3 vs. MTP=off ablation**, **SLO Goodput sweeps**, **20-prompt quality/tool-call sanity check**, **SHA-256 provenance manifest**, and **3 PNG charts**.
+
+1. *(Optional, 0 CCU)* Run [notebooks/00_cpu_preflight.ipynb](notebooks/00_cpu_preflight.ipynb) on a **Free CPU** runtime to validate `HF_TOKEN`, repo access, `validate_all_cpu.py`, and dry-runs across all 3 tiers.
+2. Open [notebooks/01_a100_g4_vllm_arena.ipynb](notebooks/01_a100_g4_vllm_arena.ipynb) on **A100 + High-RAM** or **G4 GPU**.
+3. Run **Cells 1 → 3**:
+   - **Default profile:** `configs/benchmarks/fast_validation_profile.yaml` (~30–35 min on G4, ~60–75 min on A100 80GB).
+   - **Full production profile:** change `BENCH_PROFILE` in Cell 3 to `configs/benchmarks/arena_profile.yaml` (32 prompts/level across `[1, 4, 16, 32]`).
+   - `--purge-hf-cache-between-models` cleans downloaded checkpoints between models so sequential runs stay below Colab's ~200 GB ephemeral disk ceiling.
+   - Cell 3 streams live logs and executes inside `try ... finally:` to copy `BENCHMARK_REPORT.md`, `provenance_manifest.json`, raw JSONs, logs, and PNG charts to `/content/drive/MyDrive/vllm-a100-arena/<run_id>/` before calling `runtime.unassign()`.
+
+CLI alias for bare-metal or SSH hosts:
+
+```bash
+uv run python scripts/run_a100_g4_arena.py --profile configs/benchmarks/fast_validation_profile.yaml --purge-hf-cache-between-models
+uv run a100-report results/runs/<run_id>
+```
+
+---
+
+## 4. Supported Hardware Tiers & Model Matrix
+
+| Colab / Server Tier | Guard Status (`a100-guard`) | Config Directory | Mistral 5 Nano (95B / A6.7B) | Qwen3.8-27B | Qwen4-35B-A3B |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **A100 80GB (`sm_80`)** | `A100_80GB_NATIVE` | `configs/models/a100_80gb/` | SM80-patched `vLLM` + `hf_stream` + `PIECEWISE` | Stock `vLLM` (`BF16`) + `runai_streamer` | Stock `vLLM` (`MXFP4`, `fp8` KV, Engram CPU offload) |
+| **G4 96GB (`RTX PRO 6000 Blackwell, sm_120`)** | `G4_BLACKWELL_96GB_NATIVE` | `configs/models/g4_blackwell_96gb/` | Stock `vLLM` (`load-format mistral`) | Stock `vLLM` (`BF16`) + `runai_streamer` | Stock `vLLM` (`FP8`, `--moe-backend marlin`, Engram CPU offload) |
+| **A100 40GB** *(explicit opt-in)* | `FALLBACK_A100_40GB_USER_APPROVED` | `configs/models/fallback_40gb/` | `llama-server --moe-cache-fit` (`UD-Q4_K_XL`, no MTP) | Stock `vLLM` (`W4A16-AWQ`, 32K) | Stock `vLLM` (`MXFP4`, 32K, Engram CPU offload) |
+| **L4 / T4 / other** | Abort (`exit 43`) + unassign | — | Rejected automatically to protect CCUs | — | — |
+
+---
+
+## 5. Private vs. Public Mode & Availability Notes
+
+- **Switching to public once validated:**
+  ```bash
+  gh repo edit iheb24/vllm-google-collab --visibility public --accept-visibility-change-consequences
+  ```
+  All 3 notebooks automatically fall back to plain `git clone` when `GITHUB_TOKEN` is unset.
+- **Colab availability vs. personal GCP quotas:** Colab Pro's **A100 + High-RAM** and **G4 GPU** pools are separate from personal GCP quotas (which are commonly capped at 1× 24 GB GPU globally). Google Colab Support does not reserve consumer Pro SKUs—retry off-peak (~07:00–13:00 CET) for A100 80GB, use **G4 96GB**, or run the same stack on dedicated zero-quota GPU clouds via [deploy/bare-metal/docker-compose.yml](deploy/bare-metal/docker-compose.yml).
+
+---
+
+## 6. CLI Reference & Documentation Map
+
+- `uv run a100-guard` — 3-tier hardware guard with explicit `APPROVE-40GB` gate
+- `uv run a100-serve --config <yaml> --dry-run` — resolve & inspect launch commands (`HF_XET_HIGH_PERFORMANCE=1`, scrubbed `hf_transfer`)
+- `uv run a100-bench` (or [scripts/run_a100_g4_arena.py](scripts/run_a100_g4_arena.py)) — full Triad benchmark runner
+- `uv run a100-report <run_dir>` — verify SHA-256 provenance manifest & render Markdown + PNG charts
+- `uv run a100-chat --base-url <url> --api-key <key>` — interactive streaming chat client
+- `uv run a100-validate-cpu` — 6-stage offline CPU & pointer validation suite
+
+Deep-dive docs:
+- [docs/state-of-a100-late-2026.md](docs/state-of-a100-late-2026.md) — `sm_80` vs Hopper/Blackwell, Marlin kernels, `PIECEWISE` graphs, MTP, Engram UVA, `hf_xet`
+- [docs/colab-to-bare-metal.md](docs/colab-to-bare-metal.md) — 4 virtualization gaps, SXM4 vs PCIe, Docker Compose, NVMe + NUMA tuning
 - [docs/benchmark-credibility.md](docs/benchmark-credibility.md) — Provenance manifest, telemetry throttling checks, cache-busting, 20-prompt quality gate

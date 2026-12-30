@@ -14,7 +14,6 @@ from a100_arena.config import load_model_config
 from a100_arena.launcher import _redact_api_key, build_launch_command
 from a100_arena.live_host import (
     extract_pinggy_url,
-    extract_trycloudflare_url,
     format_client_snippets,
     generate_temp_api_key,
     resolve_mistral5_config_for_tier,
@@ -23,19 +22,18 @@ from a100_arena.live_host import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_generate_temp_api_key_unique_and_prefixed():
+def test_generate_temp_api_key_unique_and_unambiguous():
     k1 = generate_temp_api_key()
     k2 = generate_temp_api_key()
     assert k1.startswith("sk-mistral5-")
-    assert len(k1) >= 40
+    assert len(k1) >= 44
     assert k1 != k2
+    for key in (k1, k2):
+        suffix = key.removeprefix("sk-mistral5-")
+        assert not any(ch in suffix for ch in "0O1Il")
 
 
-def test_extract_tunnel_urls():
-    cf_sample = "2026-12-29 INF |  https://silver-llama-42.trycloudflare.com   |"
-    assert extract_trycloudflare_url(cf_sample) == "https://silver-llama-42.trycloudflare.com"
-    assert extract_trycloudflare_url("https://api.trycloudflare.com/tunnel") is None
-
+def test_extract_pinggy_url():
     pinggy_sample = (
         "You are authenticated as anonymous\n"
         "https://dashboard.pinggy.io\n"
@@ -73,19 +71,23 @@ def test_api_key_injection_and_log_redaction():
         assert "<REDACTED_API_KEY>" in redacted
 
 
-def test_format_client_snippets_has_chat_cli_and_clean_curl():
-    out = format_client_snippets("https://demo-1.a.free.pinggy.link/v1", "sk-mistral5-abc", "mistral5-nano-40gb")
-    assert "a100-chat" in out
+def test_format_client_snippets_has_only_chat_cli_and_clean_curl():
+    out = format_client_snippets(
+        "https://demo-1.a.free.pinggy.link/v1", "sk-mistral5-abc", "mistral5-nano-40gb"
+    )
+    assert "uv run a100-chat" in out
     assert '"stream":false' in out
     assert "jq -r '.choices[0].message.content'" in out
     assert "Bearer sk-mistral5-abc" in out
     assert "mistral5-nano-40gb" in out
+    assert "import json, httpx" not in out
+    assert "from openai import" not in out
 
 
 def test_chat_client_handles_reasoning_empty_choices_and_timings():
     events = [
         {"choices": [{"delta": {"reasoning_content": "Hmm "}}]},
-        {"choices": [{"delta": {"content": "Hello "}}]},
+        {"choices": [{"delta": {"content": "\n\nHello "}}]},
         {"choices": [{"delta": {"content": "world!"}}]},
         {"choices": [], "timings": {"predicted_n": 120, "predicted_per_second": 70.3}},
     ]
@@ -104,6 +106,7 @@ def test_chat_client_handles_reasoning_empty_choices_and_timings():
         model_name="mistral5-nano-40gb",
         messages=[{"role": "user", "content": "hi"}],
         console=Console(quiet=True),
+        prompt_prefix="[bold cyan]Model >[/bold cyan] ",
         transport=httpx.MockTransport(handler),
     )
     assert res["content"] == "Hello world!"

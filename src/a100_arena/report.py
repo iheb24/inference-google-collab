@@ -42,7 +42,7 @@ def _plot_pareto(records: list[dict[str, Any]], out_path: Path) -> None:
             )
     ax.set_xlabel("Output Throughput (tok/s)")
     ax.set_ylabel("TTFT p99 (ms)")
-    ax.set_title("Pareto Frontier: Throughput vs. TTFT p99 (A100 SM80)")
+    ax.set_title("Pareto Frontier: Throughput vs. TTFT p99")
     ax.grid(True, linestyle="--", alpha=0.4)
     ax.legend(fontsize=8)
     fig.tight_layout()
@@ -100,7 +100,7 @@ def _plot_mtp_ablation(records: list[dict[str, Any]], out_path: Path) -> None:
     else:
         ax.text(0.5, 0.5, "No MTP ablation data recorded", ha="center", va="center")
     ax.set_ylabel("Speedup (MTP=3 / MTP=off)")
-    ax.set_title("Native Multi-Token Prediction (MTP) Speculative Speedup on A100")
+    ax.set_title("Native Multi-Token Prediction (MTP) Speculative Speedup")
     ax.grid(True, axis="y", linestyle="--", alpha=0.4)
     fig.tight_layout()
     fig.savefig(out_path, dpi=150)
@@ -127,7 +127,7 @@ def generate_report(run_dir: Path) -> Path:
     throttle_any = any(t.get("throttled") for t in telem.values() if isinstance(t, dict))
 
     lines = [
-        "# A100 vLLM Arena — Benchmark Report",
+        "# A100 & G4 vLLM Arena — Benchmark Report",
         "",
         "## Provenance & Credibility Header",
         "",

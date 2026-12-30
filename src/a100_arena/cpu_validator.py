@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -27,7 +28,7 @@ from a100_arena.gpu_guard import (
 from a100_arena.launcher import build_launch_command
 from a100_arena.live_host import (
     extract_pinggy_url,
-    extract_trycloudflare_url,
+    format_client_snippets,
     generate_temp_api_key,
     resolve_mistral5_config_for_tier,
 )
@@ -281,11 +282,13 @@ def _check_launch_matrix(repo_root: Path) -> ValidationCheck:
             count += 1
         cmd_auth, _, _ = build_launch_command(cfg, mtp_enabled=False, api_key="sk-test-123")
         assert "--api-key" in cmd_auth and "sk-test-123" in cmd_auth
-    assert generate_temp_api_key().startswith("sk-mistral5-")
-    assert (
-        extract_trycloudflare_url("INF + https://fast-cat-123.trycloudflare.com +")
-        == "https://fast-cat-123.trycloudflare.com"
-    )
+    key = generate_temp_api_key()
+    assert key.startswith("sk-mistral5-")
+    suffix = key.removeprefix("sk-mistral5-")
+    assert not any(ch in suffix for ch in "0O1Il"), f"Ambiguous char in temp key: {suffix}"
+    snippets = format_client_snippets("https://abc.run.pinggy-free.link/v1", key, "mistral5-nano")
+    assert "uv run a100-chat" in snippets and "curl -sS" in snippets
+    assert "import json, httpx" not in snippets
     assert (
         extract_pinggy_url("https://abc-12-34.a.free.pinggy.link  https://dashboard.pinggy.io")
         == "https://abc-12-34.a.free.pinggy.link"
@@ -415,7 +418,7 @@ def _check_end_to_end_mock_pipeline(repo_root: Path) -> ValidationCheck:
 def _check_notebooks_and_shell(repo_root: Path) -> ValidationCheck:
     nb_paths = [
         repo_root / "notebooks" / "00_cpu_preflight.ipynb",
-        repo_root / "notebooks" / "01_a100_vllm_arena.ipynb",
+        repo_root / "notebooks" / "01_a100_g4_vllm_arena.ipynb",
         repo_root / "notebooks" / "02_mistral5_nano_live_host.ipynb",
     ]
     parsed_cells = 0
@@ -451,6 +454,39 @@ def _check_notebooks_and_shell(repo_root: Path) -> ValidationCheck:
     )
 
 
+def _check_markdown_pointers(repo_root: Path) -> ValidationCheck:
+    """Verify every relative link and Colab badge path in README.md and docs/*.md resolves on disk."""
+    md_files = [repo_root / "README.md", *sorted((repo_root / "docs").glob("*.md"))]
+    link_re = re.compile(r"\]\(([^)]+)\)")
+    colab_prefix = "https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/"
+    checked = 0
+    broken: list[str] = []
+
+    for md_path in md_files:
+        text = md_path.read_text(encoding="utf-8")
+        for raw_target in link_re.findall(text):
+            target = raw_target.strip().split("#", 1)[0]
+            if not target:
+                continue
+            if target.startswith(colab_prefix):
+                rel = target[len(colab_prefix) :]
+                if not (repo_root / rel).exists():
+                    broken.append(f"{md_path.name} -> {raw_target}")
+                checked += 1
+            elif not target.startswith(("http://", "https://", "mailto:")):
+                if not (md_path.parent / target).exists():
+                    broken.append(f"{md_path.name} -> {raw_target}")
+                checked += 1
+
+    if broken:
+        return ValidationCheck("Markdown Pointers", False, f"Broken links: {', '.join(broken)}")
+    return ValidationCheck(
+        "Markdown Pointers",
+        True,
+        f"{checked}/{checked} relative & Colab badge pointers valid across {len(md_files)} docs",
+    )
+
+
 def run_all_validations(repo_root: Path | None = None) -> list[ValidationCheck]:
     root = repo_root or Path(__file__).resolve().parents[2]
     return [
@@ -459,6 +495,7 @@ def run_all_validations(repo_root: Path | None = None) -> list[ValidationCheck]:
         _check_launch_matrix(root),
         _check_end_to_end_mock_pipeline(root),
         _check_notebooks_and_shell(root),
+        _check_markdown_pointers(root),
     ]
 
 

@@ -54,6 +54,7 @@ def stream_chat_turn(
     timeout_s: float = 180.0,
     console: Console | None = None,
     transport: httpx.BaseTransport | None = None,
+    prompt_prefix: str = "",
 ) -> dict[str, Any]:
     """Stream one chat completion turn cleanly, handling reasoning chunks & empty choices."""
     out = console or Console()
@@ -127,12 +128,18 @@ def stream_chat_turn(
 
                 content_delta = delta.get("content") or ""
                 if content_delta:
+                    if not content_parts:
+                        content_delta = content_delta.lstrip("\r\n")
+                        if not content_delta:
+                            continue
+                        if thinking_notice_shown and not show_thinking:
+                            out.print(f" ({thinking_chunks} chunks)", style="dim")
+                        elif show_thinking and reasoning_parts:
+                            out.print()
+                        if prompt_prefix:
+                            out.print(prompt_prefix, end="")
                     if t_first is None:
                         t_first = time.perf_counter()
-                    if thinking_notice_shown and not content_parts and not show_thinking:
-                        out.print(f"\r[thought: {thinking_chunks} chunks]\n", style="dim")
-                    elif show_thinking and reasoning_parts and not content_parts:
-                        out.print("\n", end="")
                     content_parts.append(content_delta)
                     out.print(content_delta, end="", markup=False)
                     sys.stdout.flush()
@@ -217,7 +224,6 @@ def main(argv: list[str] | None = None) -> int:
             continue
 
         messages.append({"role": "user", "content": user_input})
-        console.print("[bold cyan]Model >[/bold cyan] ", end="")
         try:
             result = stream_chat_turn(
                 base_url=base_url,
@@ -228,6 +234,7 @@ def main(argv: list[str] | None = None) -> int:
                 temperature=args.temperature,
                 show_thinking=args.show_thinking,
                 console=console,
+                prompt_prefix="[bold cyan]Model >[/bold cyan] ",
             )
             messages.append({"role": "assistant", "content": result["content"]})
         except Exception as exc:

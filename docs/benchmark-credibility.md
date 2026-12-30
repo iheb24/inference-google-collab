@@ -7,7 +7,7 @@ Public GPU benchmarks often fail basic scrutiny because of silent prefix-cache h
 ## 1. Tamper-Evident Provenance Manifest (`provenance_manifest.json`)
 Every `a100-bench` run writes a canonical JSON manifest containing:
 - **Exact Hardware Identity:** GPU name, UUID, VRAM (`MiB`), `power_limit_w`, driver version, VBIOS, P-state, max SM/mem clocks, and host RAM (`GiB`).
-- **Explicit Tier Stamp:** `A100_80GB_NATIVE` vs. `FALLBACK_A100_40GB_USER_APPROVED` — 40 GB fallback runs can never masquerade as native 80 GB results.
+- **Explicit Tier Stamp:** `A100_80GB_NATIVE`, `G4_BLACKWELL_96GB_NATIVE`, or `FALLBACK_A100_40GB_USER_APPROVED` — 40 GB fallback and Blackwell G4 runs can never masquerade as native A100 80 GB results.
 - **Software Versions & Git SHA:** Python, PyTorch, vLLM, Triton, `huggingface_hub`, `hf_xet`, `HF_XET_HIGH_PERFORMANCE`, and whether deprecated `HF_HUB_ENABLE_HF_TRANSFER` was detected.
 - **SHA-256 Integrity Hashes:** Hashes of `prompts/sanity_eval_20.jsonl`, every `result_*.json` file, and a self-hash (`manifest_sha256`) verified automatically by `a100-report`.
 
