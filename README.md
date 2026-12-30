@@ -1,16 +1,22 @@
-# Late-2026 A100 & G4 (`sm_80` / `sm_120`) vLLM Arena & Bare-Metal Toolkit
+# A100 & G4 vLLM Arena — Colab-to-Bare-Metal Toolkit
 
-[![Open 00 CPU Preflight in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/00_cpu_preflight.ipynb) **00 CPU Preflight (0 CCU)**
-&nbsp;&nbsp;
-[![Open 01 A100 & G4 vLLM Arena in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/01_a100_g4_vllm_arena.ipynb) **01 A100 & G4 Arena**
-&nbsp;&nbsp;
-[![Open 02 Mistral 5 Nano Live Host in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/02_mistral5_nano_live_host.ipynb) **02 Mistral 5 Nano Live Host**
+Reproducible benchmark harness and live-hosting toolkit for late-2026 frontier open-weight models — **Mistral 5 Nano**, **Qwen3.8-27B**, and **Qwen4-35B-A3B** — on Google Colab (A100 80GB, G4 96GB Blackwell, or explicitly approved A100 40GB fallback) and bare-metal servers.
 
-Reproducible benchmark harness and live-hosting toolkit for running **late-2026 frontier open-weight models** (`Mistral 5 Nano`, `Qwen3.8-27B`, `Qwen4-35B-A3B`) on Google Colab (**A100 80GB**, **G4 96GB Blackwell**, or explicitly approved **A100 40GB fallback**) and migrating cleanly to bare-metal servers.
+## Colab Notebooks
 
-> **Validated Live Status (Dec 2026):**
-> - **A100 40GB fallback (`llama-server --moe-cache-fit`, `UD-Q4_K_XL`)** — **Validated live** with `Mistral 5 Nano` behind `PinggySSHTunnel` + temporary bearer key at **~70–80 tok/s** (`a100-chat` streaming + `curl | jq`).
-> - **A100 80GB (`sm_80` vLLM)** & **G4 96GB (`sm_120` Blackwell vLLM)** — Fully validated offline via `a100-validate-cpu` and ready for live Colab runs when GPUs are available.
+| Notebook | Purpose | Target Runtime | Launch |
+| :--- | :--- | :--- | :--- |
+| **00 CPU Preflight** | Validate `HF_TOKEN`, repo access, and dry-run configs (0 CCU) | Free CPU | [![Open 00 CPU Preflight in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/00_cpu_preflight.ipynb) |
+| **01 A100 & G4 Arena** | Benchmark all 3 models (MTP ablation, SLO goodput, quality gate) | A100 80GB / G4 96GB | [![Open 01 A100 & G4 vLLM Arena in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/01_a100_g4_vllm_arena.ipynb) |
+| **02 Mistral 5 Nano Live Host** | Serve a private temporary HTTPS endpoint and chat via `a100-chat` | A100 40/80GB / G4 96GB | [![Open 02 Mistral 5 Nano Live Host in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/02_mistral5_nano_live_host.ipynb) |
+
+## Validation Status (Dec 2026)
+
+| Hardware Tier | Stack | Status |
+| :--- | :--- | :--- |
+| **A100 40GB Fallback** | `llama-server --moe-cache-fit` (UD-Q4_K_XL) + Pinggy SSH tunnel | **Validated live** (~70–80 tok/s via `a100-chat` & `curl \| jq`) |
+| **A100 80GB (sm_80)** | All-vLLM Ampere Triad (`hf_stream` / `runai_streamer`) | Offline validated (`a100-validate-cpu`) — ready for live run |
+| **G4 96GB (sm_120)** | All-vLLM Blackwell Triad (`stock_vllm` + Marlin MoE) | Offline validated (`a100-validate-cpu`) — ready for live run |
 
 ---
 
