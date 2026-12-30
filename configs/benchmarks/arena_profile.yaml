@@ -36,5 +36,5 @@ slos:
 sanity_eval:
   dataset_path: "prompts/sanity_eval_20.jsonl"
   temperature: 0.0
-  max_tokens: 768
+  max_tokens: 2048
   timeout_seconds: 120.0

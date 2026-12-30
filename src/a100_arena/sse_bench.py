@@ -96,7 +96,11 @@ def _extract_stream_delta_text(payload: dict[str, Any]) -> str:
     if not choices:
         return ""
     delta = choices[0].get("delta") or {}
-    return (delta.get("content") or "") + (delta.get("reasoning_content") or "")
+    return (
+        (delta.get("content") or "")
+        + (delta.get("reasoning_content") or "")
+        + (delta.get("reasoning") or "")
+    )
 
 
 async def _send_streaming_request(
@@ -144,6 +148,9 @@ async def _send_streaming_request(
                     usage = event.get("usage")
                     if isinstance(usage, dict) and usage.get("completion_tokens"):
                         usage_tokens = int(usage["completion_tokens"])
+                    timings = event.get("timings")
+                    if usage_tokens is None and isinstance(timings, dict) and timings.get("predicted_n"):
+                        usage_tokens = int(timings["predicted_n"])
 
                     text = _extract_stream_delta_text(event)
                     if text:

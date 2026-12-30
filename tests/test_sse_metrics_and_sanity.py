@@ -11,7 +11,7 @@ import httpx
 from a100_arena.config import SLOConfig
 from a100_arena.provenance import build_provenance_manifest, verify_provenance_manifest
 from a100_arena.report import generate_report
-from a100_arena.sanity_eval import load_sanity_dataset, verify_item
+from a100_arena.sanity_eval import load_sanity_dataset, strip_thinking_blocks, verify_item
 from a100_arena.sse_bench import make_synthetic_prompt, percentile, run_sse_sweep
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -79,6 +79,44 @@ async def test_sse_sweep_against_mock_server():
     assert summary.output_throughput_tps > 0
     assert summary.goodput_pct == 100.0
     assert summary.ttft_p50_ms >= 0
+
+
+async def test_sse_sweep_reads_llamacpp_timings_and_reasoning():
+    class _LlamaTimingsStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'data: {"choices":[{"delta":{"reasoning":"think step"}}]}\n\n'
+            yield b'data: {"choices":[{"delta":{"content":"done"}}]}\n\n'
+            yield b'data: {"choices":[{"finish_reason":"stop","delta":{}}],"timings":{"predicted_n":205}}\n\n'
+            yield b"data: [DONE]\n\n"
+
+        async def aclose(self) -> None:
+            return
+
+    def _handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            status_code=200,
+            headers={"Content-Type": "text/event-stream"},
+            stream=_LlamaTimingsStream(),
+        )
+
+    summary = await run_sse_sweep(
+        base_url="http://mock-llama.local",
+        model_name="mistral5-nano-40gb",
+        concurrency=1,
+        num_prompts=1,
+        input_tokens=32,
+        output_tokens=205,
+        slos=SLOConfig(ttft_ms=1500.0, tpot_ms=40.0, itl_ms=45.0),
+        transport=httpx.MockTransport(_handler),
+    )
+    assert summary.completed_requests == 1
+    assert summary.output_throughput_tps > 100.0  # 205 predicted_n counted in full
+
+
+def test_strip_thinking_blocks():
+    assert strip_thinking_blocks("<think>chain of thought</think>\n398") == "398"
+    assert strip_thinking_blocks("[THINK]reasoning[/THINK]\n{\"arch\":\"AMPERE\"}") == '{"arch":"AMPERE"}'
+    assert strip_thinking_blocks("plain text") == "plain text"
 
 
 def test_sanity_dataset_schema_and_verifiers():

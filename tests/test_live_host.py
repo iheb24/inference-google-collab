@@ -1,12 +1,19 @@
-"""Tests for live hosting helpers, API key injection, and log redaction."""
+"""Tests for live hosting helpers, Pinggy URL extraction, API key redaction, and a100-chat client."""
 
+from __future__ import annotations
+
+import json
 from pathlib import Path
 
+import httpx
 import pytest
+from rich.console import Console
 
+from a100_arena.chat_client import stream_chat_turn
 from a100_arena.config import load_model_config
 from a100_arena.launcher import _redact_api_key, build_launch_command
 from a100_arena.live_host import (
+    extract_pinggy_url,
     extract_trycloudflare_url,
     format_client_snippets,
     generate_temp_api_key,
@@ -24,11 +31,19 @@ def test_generate_temp_api_key_unique_and_prefixed():
     assert k1 != k2
 
 
-def test_extract_trycloudflare_url():
-    sample = "2026-12-29 INF |  https://silver-llama-42.trycloudflare.com   |"
-    assert extract_trycloudflare_url(sample) == "https://silver-llama-42.trycloudflare.com"
+def test_extract_tunnel_urls():
+    cf_sample = "2026-12-29 INF |  https://silver-llama-42.trycloudflare.com   |"
+    assert extract_trycloudflare_url(cf_sample) == "https://silver-llama-42.trycloudflare.com"
     assert extract_trycloudflare_url("https://api.trycloudflare.com/tunnel") is None
-    assert extract_trycloudflare_url("no tunnel yet") is None
+
+    pinggy_sample = (
+        "You are authenticated as anonymous\n"
+        "https://dashboard.pinggy.io\n"
+        "https://xyz-123.a.free.pinggy.link\n"
+        "https://pinggy.io\n"
+    )
+    assert extract_pinggy_url(pinggy_sample) == "https://xyz-123.a.free.pinggy.link"
+    assert extract_pinggy_url("https://dashboard.pinggy.io https://pinggy.io") is None
 
 
 def test_resolve_mistral5_config_for_all_tiers():
@@ -58,8 +73,40 @@ def test_api_key_injection_and_log_redaction():
         assert "<REDACTED_API_KEY>" in redacted
 
 
-def test_format_client_snippets_includes_url_key_model():
-    out = format_client_snippets("https://demo-1.trycloudflare.com/v1", "sk-mistral5-abc", "mistral5-nano")
-    assert "https://demo-1.trycloudflare.com/v1/chat/completions" in out
+def test_format_client_snippets_has_chat_cli_and_clean_curl():
+    out = format_client_snippets("https://demo-1.a.free.pinggy.link/v1", "sk-mistral5-abc", "mistral5-nano-40gb")
+    assert "a100-chat" in out
+    assert '"stream":false' in out
+    assert "jq -r '.choices[0].message.content'" in out
     assert "Bearer sk-mistral5-abc" in out
-    assert 'model="mistral5-nano"' in out
+    assert "mistral5-nano-40gb" in out
+
+
+def test_chat_client_handles_reasoning_empty_choices_and_timings():
+    events = [
+        {"choices": [{"delta": {"reasoning_content": "Hmm "}}]},
+        {"choices": [{"delta": {"content": "Hello "}}]},
+        {"choices": [{"delta": {"content": "world!"}}]},
+        {"choices": [], "timings": {"predicted_n": 120, "predicted_per_second": 70.3}},
+    ]
+    sse_bytes = "".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n"
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            status_code=200,
+            headers={"Content-Type": "text/event-stream"},
+            content=sse_bytes.encode("utf-8"),
+        )
+
+    res = stream_chat_turn(
+        base_url="http://mock.local/v1",
+        api_key="sk-test",
+        model_name="mistral5-nano-40gb",
+        messages=[{"role": "user", "content": "hi"}],
+        console=Console(quiet=True),
+        transport=httpx.MockTransport(handler),
+    )
+    assert res["content"] == "Hello world!"
+    assert res["reasoning"] == "Hmm "
+    assert res["output_tokens"] == 120
+    assert res["tok_per_s"] == 70.3

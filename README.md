@@ -59,7 +59,7 @@ Deep dive: [docs/state-of-a100-late-2026.md](docs/state-of-a100-late-2026.md).
 
 - **`notebooks/00_cpu_preflight.ipynb` (0 CCU):** Run `!python3 scripts/validate_all_cpu.py`, check `HF_TOKEN`, and verify repo access on a free CPU runtime.
 - **`notebooks/01_a100_vllm_arena.ipynb` (Benchmark Suite):** Automated 3-model Triad sweep (`fast_validation_profile.yaml` default, or `arena_profile.yaml` full run), MTP ablation, 20-prompt quality check, SHA-256 provenance manifest, PNG charts, and automatic `runtime.unassign()`.
-- **`notebooks/02_mistral5_nano_live_host.ipynb` (Single-Model Live Hosting):** Hosts **only Mistral 5 Nano (95B / 6.7B active)** behind a freshly generated temporary bearer API key (`sk-mistral5-...`) + ephemeral `trycloudflare.com` HTTPS tunnel (streaming SSE ready), with an auth check (`401`/`403` unauth vs `200` bearer), a 60-minute TTL watchdog, and one-click `runtime.unassign()`. Works automatically on **A100 80GB**, **G4 96GB**, or explicitly approved **A100 40GB**.
+- **`notebooks/02_mistral5_nano_live_host.ipynb` (Single-Model Live Hosting):** Hosts **only Mistral 5 Nano (95B / 6.7B active)** behind a freshly generated temporary bearer API key (`sk-mistral5-...`) + instant wildcard-DNS **Pinggy SSH HTTPS tunnel** (`free.pinggy.io` over TCP `443`, zero DNS lag, works with `a100-chat`, clean `curl | jq`, and Python `httpx`/`openai`). Uses `--llamacpp-only` on 40 GB fallback (skipping unused `vLLM`), idempotent Cell 3 tunnel refresh, auth check (`401`/`403` unauth vs `200` bearer), 60-minute TTL watchdog, and one-click `runtime.unassign()`.
 
 ### Running While Repo Is Private vs. Public
 

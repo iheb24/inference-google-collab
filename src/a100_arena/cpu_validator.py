@@ -26,13 +26,14 @@ from a100_arena.gpu_guard import (
 )
 from a100_arena.launcher import build_launch_command
 from a100_arena.live_host import (
+    extract_pinggy_url,
     extract_trycloudflare_url,
     generate_temp_api_key,
     resolve_mistral5_config_for_tier,
 )
 from a100_arena.provenance import build_provenance_manifest, verify_provenance_manifest
 from a100_arena.report import generate_report
-from a100_arena.sanity_eval import load_sanity_dataset, run_sanity_eval
+from a100_arena.sanity_eval import load_sanity_dataset, run_sanity_eval, strip_thinking_blocks
 from a100_arena.sse_bench import run_sse_sweep
 
 
@@ -285,6 +286,12 @@ def _check_launch_matrix(repo_root: Path) -> ValidationCheck:
         extract_trycloudflare_url("INF + https://fast-cat-123.trycloudflare.com +")
         == "https://fast-cat-123.trycloudflare.com"
     )
+    assert (
+        extract_pinggy_url("https://abc-12-34.a.free.pinggy.link  https://dashboard.pinggy.io")
+        == "https://abc-12-34.a.free.pinggy.link"
+    )
+    assert strip_thinking_blocks("<think>step 1</think>42") == "42"
+    assert strip_thinking_blocks("[THINK]reasoning[/THINK]\n{\"arch\":\"AMPERE\"}") == '{"arch":"AMPERE"}'
     assert resolve_mistral5_config_for_tier("A100_80GB_NATIVE", repo_root).is_file()
     assert resolve_mistral5_config_for_tier("G4_BLACKWELL_96GB_NATIVE", repo_root).is_file()
     assert resolve_mistral5_config_for_tier("FALLBACK_A100_40GB_USER_APPROVED", repo_root).is_file()

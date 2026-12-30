@@ -36,10 +36,17 @@ def _strip_json_fences(text: str) -> str:
     return stripped.strip()
 
 
+def strip_thinking_blocks(text: str) -> str:
+    """Remove matched <think>...</think> or [THINK]...[/THINK] reasoning blocks."""
+    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    cleaned = re.sub(r"\[THINK\].*?\[/THINK\]", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    return cleaned.strip()
+
+
 def verify_item(item: dict[str, Any], message: dict[str, Any]) -> tuple[bool, str]:
     """Deterministically verify a chat completion message against a sanity item spec."""
     verifier = item["verifier"]
-    content = (message.get("content") or "").strip()
+    content = strip_thinking_blocks(message.get("content") or "")
     tool_calls = message.get("tool_calls") or []
 
     if verifier == "exact_number":

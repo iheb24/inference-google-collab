@@ -38,7 +38,9 @@ def test_mistral5_live_host_notebook_valid_and_secured():
     assert len(nb["cells"]) == 6
     all_src = "\n".join("".join(c["source"]) for c in nb["cells"])
     assert "generate_temp_api_key" in all_src
-    assert "CloudflareQuickTunnel" in all_src
+    assert "PinggySSHTunnel" in all_src
+    assert "--llamacpp-only" in all_src
+    assert "server_already_up" in all_src
     assert "MAX_SESSION_MINUTES" in all_src
     assert "401, 403" in all_src
     assert "finally:" in all_src

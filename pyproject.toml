@@ -28,6 +28,7 @@ a100-guard = "a100_arena.gpu_guard:main"
 a100-serve = "a100_arena.launcher:main"
 a100-bench = "a100_arena.bench_runner:main"
 a100-report = "a100_arena.report:main"
+a100-chat = "a100_arena.chat_client:main"
 a100-validate-cpu = "a100_arena.cpu_validator:main"
 
 [tool.hatch.build.targets.wheel]

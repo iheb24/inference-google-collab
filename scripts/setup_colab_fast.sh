@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# Fast ~60-90s Colab provisioning script for A100 (sm_80) / G4 Blackwell (sm_120) vLLM Arena.
-# Pass --with-llamacpp (used automatically on A100 40GB fallback) to build CUDA llama-server
-# for Mistral 5 Nano UD-Q4_K_XL --moe-cache-fit.
+# Fast Colab provisioning script for A100 (sm_80) / G4 Blackwell (sm_120) vLLM Arena.
+# Flags:
+#   --with-llamacpp   Install BOTH vLLM[runai] and CUDA llama-server (used by 01_arena on 40GB fallback)
+#   --llamacpp-only   Skip vLLM[runai] and install ONLY CUDA llama-server + hf_xet (used by 02_live_host on 40GB)
 set -euo pipefail
 
 WITH_LLAMACPP=0
+LLAMACPP_ONLY=0
 for arg in "$@"; do
   case "$arg" in
     --with-llamacpp)
       WITH_LLAMACPP=1
+      ;;
+    --llamacpp-only)
+      WITH_LLAMACPP=1
+      LLAMACPP_ONLY=1
       ;;
     *)
       echo "Unknown flag: $arg" >&2
@@ -18,7 +24,7 @@ for arg in "$@"; do
 done
 
 T0=$(date +%s)
-echo "==> [1/5] Checking host toolchain (gcc for Triton, git, python)..."
+echo "==> [1/5] Checking host toolchain (gcc for Triton/CUDA, git, python)..."
 command -v gcc >/dev/null 2>&1 || {
   echo "gcc missing; installing build-essential..."
   apt-get update -qq && apt-get install -y -qq build-essential >/dev/null
@@ -30,21 +36,24 @@ if ! command -v uv >/dev/null 2>&1; then
   export PATH="$HOME/.local/bin:$PATH"
 fi
 
-echo "==> [3/5] Installing a100-vllm-arena package + vLLM[runai] nightly..."
-# Use --system in Colab ephemeral container so Jupyter kernel immediately sees packages.
-# Keep torch aligned with Colab CUDA runtime unless vllm requires a newer wheel.
-uv pip install --system --no-cache -e ".[dev]"
-uv pip install --system --no-cache --pre \
-  --extra-index-url https://wheels.vllm.ai/nightly \
-  "vllm[runai]" "huggingface-hub>=1.0" "hf-xet"
-
-echo "==> [4/5] Fetching computator1200 SM80 patch plugin for Mistral 5 Nano (code only, zero weights)..."
-PLUGIN_DIR=".third_party/nemochonk_a100_vllm"
-mkdir -p .third_party
-if [ ! -d "$PLUGIN_DIR/.git" ]; then
-  git clone --depth 1 https://huggingface.co/computator1200/NemoChonk-Nano-95B-A7B-A100-vLLM "$PLUGIN_DIR"
+if [ "$LLAMACPP_ONLY" -eq 1 ]; then
+  echo "==> [3/5] Installing lightweight a100-vllm-arena + hf-xet (--llamacpp-only; skipping vLLM)..."
+  uv pip install --system --no-cache -e ".[dev]" "huggingface-hub>=1.0" "hf-xet"
 else
-  git -C "$PLUGIN_DIR" pull --ff-only || true
+  echo "==> [3/5] Installing a100-vllm-arena package + vLLM[runai] nightly..."
+  uv pip install --system --no-cache -e ".[dev]"
+  uv pip install --system --no-cache --pre \
+    --extra-index-url https://wheels.vllm.ai/nightly \
+    "vllm[runai]" "huggingface-hub>=1.0" "hf-xet"
+
+  echo "==> [4/5] Fetching computator1200 SM80 patch plugin for Mistral 5 Nano (code only, zero weights)..."
+  PLUGIN_DIR=".third_party/nemochonk_a100_vllm"
+  mkdir -p .third_party
+  if [ ! -d "$PLUGIN_DIR/.git" ]; then
+    git clone --depth 1 https://huggingface.co/computator1200/NemoChonk-Nano-95B-A7B-A100-vLLM "$PLUGIN_DIR"
+  else
+    git -C "$PLUGIN_DIR" pull --ff-only || true
+  fi
 fi
 
 if [ "$WITH_LLAMACPP" -eq 1 ]; then
