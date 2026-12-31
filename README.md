@@ -6,9 +6,9 @@ Reproducible benchmark harness and live-hosting toolkit for late-2026 frontier o
 
 | Notebook | Purpose | Target Runtime | Launch |
 | :--- | :--- | :--- | :--- |
-| **00 CPU Preflight** | Validate `HF_TOKEN`, repo access, and dry-run configs (0 CCU) | Free CPU | [![Open 00 CPU Preflight in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/00_cpu_preflight.ipynb) |
-| **01 A100 & G4 Arena** | Benchmark all 3 models (MTP ablation, SLO goodput, quality gate) | A100 80GB / G4 96GB | [![Open 01 A100 & G4 vLLM Arena in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/01_a100_g4_vllm_arena.ipynb) |
-| **02 Mistral 5 Nano Live Host** | Serve a private temporary HTTPS endpoint and chat via `a100-chat` | A100 40/80GB / G4 96GB | [![Open 02 Mistral 5 Nano Live Host in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/notebooks/02_mistral5_nano_live_host.ipynb) |
+| **00 CPU Preflight** | Validate `HF_TOKEN`, repo access, and dry-run configs (0 CCU) | Free CPU | [![Open 00 CPU Preflight in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/inference-google-collab/blob/main/notebooks/00_cpu_preflight.ipynb) |
+| **01 A100 & G4 Arena** | Benchmark all 3 models (MTP ablation, SLO goodput, quality gate) | A100 80GB / G4 96GB | [![Open 01 A100 & G4 vLLM Arena in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/inference-google-collab/blob/main/notebooks/01_a100_g4_vllm_arena.ipynb) |
+| **02 Mistral 5 Nano Live Host** | Serve a private temporary HTTPS endpoint and chat via `a100-chat` | A100 40/80GB / G4 96GB | [![Open 02 Mistral 5 Nano Live Host in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iheb24/inference-google-collab/blob/main/notebooks/02_mistral5_nano_live_host.ipynb) |
 
 ## Validation Status (Dec 2026)
 
@@ -23,8 +23,8 @@ Reproducible benchmark harness and live-hosting toolkit for late-2026 frontier o
 ## 1. Local Setup (Laptop / CI — 0 GPU Required)
 
 ```bash
-git clone https://github.com/iheb24/vllm-google-collab.git
-cd vllm-google-collab
+git clone https://github.com/iheb24/inference-google-collab.git
+cd inference-google-collab
 uv sync --extra dev
 
 # Run all 6 offline validation stages (configs, guard, launch matrix, mock E2E, notebooks/shell, markdown pointers)
@@ -119,7 +119,7 @@ uv run a100-report results/runs/<run_id>
 
 - **Switching to public once validated:**
   ```bash
-  gh repo edit iheb24/vllm-google-collab --visibility public --accept-visibility-change-consequences
+  gh repo edit iheb24/inference-google-collab --visibility public --accept-visibility-change-consequences
   ```
   All 3 notebooks automatically fall back to plain `git clone` when `GITHUB_TOKEN` is unset.
 - **Colab availability vs. personal GCP quotas:** Colab Pro's **A100 + High-RAM** and **G4 GPU** pools are separate from personal GCP quotas (which are commonly capped at 1× 24 GB GPU globally). Google Colab Support does not reserve consumer Pro SKUs—retry off-peak (~07:00–13:00 CET) for A100 80GB, use **G4 96GB**, or run the same stack on dedicated zero-quota GPU clouds via [deploy/bare-metal/docker-compose.yml](deploy/bare-metal/docker-compose.yml).

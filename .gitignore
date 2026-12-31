@@ -19,6 +19,7 @@ hf_cache/
 # Run outputs & logs
 results/runs/
 *.log
+execution.md
 
 # OS / Editor
 .DS_Store

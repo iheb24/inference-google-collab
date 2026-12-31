@@ -472,7 +472,7 @@ def _check_markdown_pointers(repo_root: Path) -> ValidationCheck:
     """Verify every relative link and Colab badge path in README.md and docs/*.md resolves on disk."""
     md_files = [repo_root / "README.md", *sorted((repo_root / "docs").glob("*.md"))]
     link_re = re.compile(r"\]\(([^)]+)\)")
-    colab_prefix = "https://colab.research.google.com/github/iheb24/vllm-google-collab/blob/main/"
+    colab_prefix = "https://colab.research.google.com/github/iheb24/inference-google-collab/blob/main/"
     checked = 0
     broken: list[str] = []
 
