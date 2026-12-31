@@ -126,7 +126,7 @@ uv run a100-report results/runs/<run_id>
 ## 5. Public Reference & Availability Notes
 
 - **Public repository:** `iheb24/inference-google-collab` is public and Apache-2.0 licensed. All 3 notebooks clone directly without a `GITHUB_TOKEN` (and automatically support `GITHUB_TOKEN` if you fork the repo privately).
-- **Colab availability vs. personal GCP quotas:** Colab Pro's **A100 + High-RAM** and **G4 GPU** pools are separate from personal GCP quotas (which are commonly capped at 1× 24 GB GPU globally). Google Colab Support does not reserve consumer Pro SKUs—retry off-peak (~07:00–13:00 CET) for A100 80GB, use **G4 96GB**, or run the same stack on dedicated zero-quota GPU clouds via [deploy/bare-metal/docker-compose.yml](deploy/bare-metal/docker-compose.yml).
+- **Colab availability vs. personal GCP quotas:** Colab Pro's **A100 + High-RAM** and **G4 GPU** pools are separate from personal GCP quotas (which are commonly capped at 1× 24 GB GPU globally). Google Colab Support does not reserve consumer Pro SKUs—retry off-peak (~06:00–12:00 UTC / 07:00–13:00 CET) for A100 80GB, use **G4 96GB**, or run the same stack on dedicated zero-quota GPU clouds via [deploy/bare-metal/docker-compose.yml](deploy/bare-metal/docker-compose.yml).
 
 ---
 
