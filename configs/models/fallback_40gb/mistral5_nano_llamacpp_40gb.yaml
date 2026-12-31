@@ -5,7 +5,7 @@ tier: "fallback_40gb"
 backend: "llamacpp_server"
 model_repo: "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF"
 served_model_name: "mistral5-nano-40gb"
-quantization_note: "UD-Q4_K_XL (~53-56 GiB) via llama.cpp b13445+ --moe-cache-fit (~38.6 GiB hot VRAM + ~46.5 GiB pinned host RAM; MTP skipped on SM80)"
+quantization_note: "UD-Q4_K_XL (~53.1 GB / 49.5 GiB) via llama.cpp b13445+ --moe-cache-fit (~38.6 GiB hot VRAM + ~45.4 GiB pinned host RAM; MTP skipped on SM80)"
 estimated_vram_gb: 38.6
 estimated_host_ram_gb: 51.0
 startup_timeout_s: 1200.0

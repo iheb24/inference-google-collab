@@ -3,6 +3,7 @@
 ## Provenance & Credibility Header
 
 - **Tier Status:** `FALLBACK_A100_40GB_USER_APPROVED`
+- **Benchmark Profile:** `configs/benchmarks/fast_validation_profile.yaml` (explicitly overriding the default 40GB `llamacpp_40gb_profile.yaml` to measure `c=[1, 8, 32]`)
 - **Integrity Check:** `PASS`
 - **Manifest SHA-256:** `99a20aebfcc1cf1ebe78affa84ecb371c8890f0a69cc86b9fa58dab1a25cfd64`
 - **GPU:** `NVIDIA A100-SXM4-40GB` (`40960 MiB`, UUID `GPU-728f546f-0f48-a044-aa05-01af396e260c`)
