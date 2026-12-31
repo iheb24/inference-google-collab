@@ -1,5 +1,8 @@
 # A100 & G4 vLLM Arena — Colab-to-Bare-Metal Toolkit
 
+[![CI](https://github.com/iheb24/inference-google-collab/actions/workflows/ci.yml/badge.svg)](https://github.com/iheb24/inference-google-collab/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 Reproducible benchmark harness and live-hosting toolkit for late-2026 frontier open-weight models — **Mistral 5 Nano**, **Qwen3.8-27B**, and **Qwen4-35B-A3B** — on Google Colab (A100 80GB, G4 96GB Blackwell, or explicitly approved A100 40GB fallback) and bare-metal servers.
 
 ## Colab Notebooks
@@ -27,7 +30,12 @@ git clone https://github.com/iheb24/inference-google-collab.git
 cd inference-google-collab
 uv sync --extra dev
 
-# Run all 6 offline validation stages (configs, guard, launch matrix, mock E2E, notebooks/shell, markdown pointers)
+# Install local pre-commit hooks (ruff check, ruff format, shellcheck, 7-stage offline suite)
+uv run pre-commit install
+
+# Run lint, format, all 7 offline validation stages, and unit tests
+uv run ruff check .
+uv run ruff format --check .
 uv run a100-validate-cpu
 uv run pytest -v
 ```
@@ -39,7 +47,7 @@ uv run pytest -v
 Use [notebooks/02_mistral5_nano_live_host.ipynb](notebooks/02_mistral5_nano_live_host.ipynb) to spin up a private temporary HTTPS endpoint for **Mistral 5 Nano (95B / 6.7B active)** and talk to it from your laptop.
 
 ### Step 1: Add Colab Secrets (🔑 icon in Colab left sidebar)
-- `GITHUB_TOKEN`: Fine-grained PAT scoped to this repo (`Contents: Read-only`) — **required only while the repo is private**.
+- `GITHUB_TOKEN`: Optional — only needed if you fork this repository privately (fine-grained PAT with `Contents: Read-only`).
 - `HF_TOKEN`: Optional for public repos, recommended to avoid Hugging Face rate limits.
 - `TEMP_VLLM_API_KEY`: Optional custom bearer key (if unset, Cell 3 generates a random unambiguous `sk-mistral5-...` key with no `0`/`O`/`1`/`I`/`l`).
 
@@ -115,13 +123,9 @@ uv run a100-report results/runs/<run_id>
 
 ---
 
-## 5. Private vs. Public Mode & Availability Notes
+## 5. Public Reference & Availability Notes
 
-- **Switching to public once validated:**
-  ```bash
-  gh repo edit iheb24/inference-google-collab --visibility public --accept-visibility-change-consequences
-  ```
-  All 3 notebooks automatically fall back to plain `git clone` when `GITHUB_TOKEN` is unset.
+- **Public repository:** `iheb24/inference-google-collab` is public and Apache-2.0 licensed. All 3 notebooks clone directly without a `GITHUB_TOKEN` (and automatically support `GITHUB_TOKEN` if you fork the repo privately).
 - **Colab availability vs. personal GCP quotas:** Colab Pro's **A100 + High-RAM** and **G4 GPU** pools are separate from personal GCP quotas (which are commonly capped at 1× 24 GB GPU globally). Google Colab Support does not reserve consumer Pro SKUs—retry off-peak (~07:00–13:00 CET) for A100 80GB, use **G4 96GB**, or run the same stack on dedicated zero-quota GPU clouds via [deploy/bare-metal/docker-compose.yml](deploy/bare-metal/docker-compose.yml).
 
 ---
@@ -133,7 +137,7 @@ uv run a100-report results/runs/<run_id>
 - `uv run a100-bench` (or [scripts/run_a100_g4_arena.py](scripts/run_a100_g4_arena.py)) — full Triad benchmark runner
 - `uv run a100-report <run_dir>` — verify SHA-256 provenance manifest & render Markdown + PNG charts
 - `uv run a100-chat --base-url <url> --api-key <key>` — interactive streaming chat client
-- `uv run a100-validate-cpu` — 6-stage offline CPU & pointer validation suite
+- `uv run a100-validate-cpu` — 7-stage offline CPU, pointer & repo-hygiene validation suite
 
 Deep-dive docs:
 - [docs/state-of-a100-late-2026.md](docs/state-of-a100-late-2026.md) — `sm_80` vs Hopper/Blackwell, Marlin kernels, `PIECEWISE` graphs, MTP, Engram UVA, `hf_xet`

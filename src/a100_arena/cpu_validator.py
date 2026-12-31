@@ -121,7 +121,9 @@ _REFERENCE_ANSWERS: dict[str, dict[str, Any]] = {
             {
                 "function": {
                     "name": "query_gpu_telemetry",
-                    "arguments": json.dumps({"host": "gpu-node-01", "metrics": ["temperature", "memory"]}),
+                    "arguments": json.dumps(
+                        {"host": "gpu-node-01", "metrics": ["temperature", "memory"]}
+                    ),
                 }
             }
         ]
@@ -131,7 +133,9 @@ _REFERENCE_ANSWERS: dict[str, dict[str, Any]] = {
             {
                 "function": {
                     "name": "convert_currency",
-                    "arguments": json.dumps({"amount": 1500, "from_currency": "USD", "to_currency": "EUR"}),
+                    "arguments": json.dumps(
+                        {"amount": 1500, "from_currency": "USD", "to_currency": "EUR"}
+                    ),
                 }
             }
         ]
@@ -163,7 +167,9 @@ _REFERENCE_ANSWERS: dict[str, dict[str, Any]] = {
             {
                 "function": {
                     "name": "get_benchmark_percentile",
-                    "arguments": json.dumps({"run_id": "run_20261228_a100", "metric": "ttft", "percentile": 99}),
+                    "arguments": json.dumps(
+                        {"run_id": "run_20261228_a100", "metric": "ttft", "percentile": 99}
+                    ),
                 }
             }
         ]
@@ -191,10 +197,8 @@ class _MockSSEStream(httpx.AsyncByteStream):
     async def __aiter__(self):
         for tok in self._tokens:
             chunk = {"choices": [{"delta": {"content": tok}}]}
-            yield f"data: {json.dumps(chunk)}\n\n".encode("utf-8")
-        yield f"data: {json.dumps({'choices': [], 'usage': {'completion_tokens': len(self._tokens)}})}\n\n".encode(
-            "utf-8"
-        )
+            yield f"data: {json.dumps(chunk)}\n\n".encode()
+        yield f"data: {json.dumps({'choices': [], 'usage': {'completion_tokens': len(self._tokens)}})}\n\n".encode()
         yield b"data: [DONE]\n\n"
 
     async def aclose(self) -> None:
@@ -207,7 +211,9 @@ def _check_config_matrix(repo_root: Path) -> ValidationCheck:
     for sub in model_dirs:
         paths = sorted((repo_root / "configs" / "models" / sub).glob("*.yaml"))
         if len(paths) != 3:
-            return ValidationCheck("Config Matrix", False, f"Expected 3 YAMLs in {sub}, got {len(paths)}")
+            return ValidationCheck(
+                "Config Matrix", False, f"Expected 3 YAMLs in {sub}, got {len(paths)}"
+            )
         for p in paths:
             loaded_models.append(load_model_config(p))
 
@@ -228,7 +234,9 @@ def _check_config_matrix(repo_root: Path) -> ValidationCheck:
 
     profiles = sorted((repo_root / "configs" / "benchmarks").glob("*.yaml"))
     if len(profiles) < 3:
-        return ValidationCheck("Config Matrix", False, f"Expected >=3 benchmark profiles, got {len(profiles)}")
+        return ValidationCheck(
+            "Config Matrix", False, f"Expected >=3 benchmark profiles, got {len(profiles)}"
+        )
     for p in profiles:
         load_arena_profile(p)
 
@@ -241,11 +249,46 @@ def _check_config_matrix(repo_root: Path) -> ValidationCheck:
 
 def _check_guard_matrix(repo_root: Path) -> ValidationCheck:
     scenarios = [
-        ("NVIDIA A100-SXM4-80GB, GPU-80, 81920, 400.0, 580.82, 92.00, P0, 1410, 1593", 167.0, False, False, None, "A100_80GB_NATIVE"),
-        ("NVIDIA RTX PRO 6000 Blackwell Server Edition, GPU-g4, 97887, 600.0, 580.82, 98.00, P0, 2617, 14001", 167.0, False, False, None, "G4_BLACKWELL_96GB_NATIVE"),
-        ("NVIDIA A100-SXM4-40GB, GPU-40, 40960, 400.0, 580.82, 92.00, P0, 1410, 1215", 83.0, False, False, EXIT_CODE_40GB_REJECTED, None),
-        ("NVIDIA A100-SXM4-40GB, GPU-40, 40960, 400.0, 580.82, 92.00, P0, 1410, 1215", 83.0, False, True, None, "FALLBACK_A100_40GB_USER_APPROVED"),
-        ("NVIDIA L4, GPU-l4, 23034, 72.0, 580.82, 95.04, P0, 2040, 6251", 53.0, True, False, EXIT_CODE_UNSUPPORTED, None),
+        (
+            "NVIDIA A100-SXM4-80GB, GPU-80, 81920, 400.0, 580.82, 92.00, P0, 1410, 1593",
+            167.0,
+            False,
+            False,
+            None,
+            "A100_80GB_NATIVE",
+        ),
+        (
+            "NVIDIA RTX PRO 6000 Blackwell Server Edition, GPU-g4, 97887, 600.0, 580.82, 98.00, P0, 2617, 14001",
+            167.0,
+            False,
+            False,
+            None,
+            "G4_BLACKWELL_96GB_NATIVE",
+        ),
+        (
+            "NVIDIA A100-SXM4-40GB, GPU-40, 40960, 400.0, 580.82, 92.00, P0, 1410, 1215",
+            83.0,
+            False,
+            False,
+            EXIT_CODE_40GB_REJECTED,
+            None,
+        ),
+        (
+            "NVIDIA A100-SXM4-40GB, GPU-40, 40960, 400.0, 580.82, 92.00, P0, 1410, 1215",
+            83.0,
+            False,
+            True,
+            None,
+            "FALLBACK_A100_40GB_USER_APPROVED",
+        ),
+        (
+            "NVIDIA L4, GPU-l4, 23034, 72.0, 580.82, 95.04, P0, 2040, 6251",
+            53.0,
+            True,
+            False,
+            EXIT_CODE_UNSUPPORTED,
+            None,
+        ),
     ]
     for smi, ram, flag, interactive, expected_exit, expected_tier in scenarios:
         hw = probe_hardware(injected_csv=smi, host_ram_gib=ram)
@@ -253,7 +296,9 @@ def _check_guard_matrix(repo_root: Path) -> ValidationCheck:
             try:
                 enforce_guard(hw, approve_40gb_flag=flag, interactive=interactive, repo_root=repo_root)
             except GuardAbortError as exc:
-                assert exc.exit_code == expected_exit, f"Expected exit {expected_exit}, got {exc.exit_code}"
+                assert exc.exit_code == expected_exit, (
+                    f"Expected exit {expected_exit}, got {exc.exit_code}"
+                )
             else:
                 return ValidationCheck("Hardware Guard Matrix", False, f"Expected abort for {smi}")
         else:
@@ -265,9 +310,15 @@ def _check_guard_matrix(repo_root: Path) -> ValidationCheck:
                 repo_root=repo_root,
                 console=Console(quiet=True),
             )
-            assert decision.tier_status == expected_tier, f"Expected {expected_tier}, got {decision.tier_status}"
+            assert decision.tier_status == expected_tier, (
+                f"Expected {expected_tier}, got {decision.tier_status}"
+            )
 
-    return ValidationCheck("Hardware Guard Matrix", True, "5/5 scenarios verified (80GB, G4 96GB, 40GB reject/approve, L4 reject)")
+    return ValidationCheck(
+        "Hardware Guard Matrix",
+        True,
+        "5/5 scenarios verified (80GB, G4 96GB, 40GB reject/approve, L4 reject)",
+    )
 
 
 def _check_launch_matrix(repo_root: Path) -> ValidationCheck:
@@ -308,7 +359,7 @@ def _check_launch_matrix(repo_root: Path) -> ValidationCheck:
         == "https://abc-12-34.a.free.pinggy.link"
     )
     assert strip_thinking_blocks("<think>step 1</think>42") == "42"
-    assert strip_thinking_blocks("[THINK]reasoning[/THINK]\n{\"arch\":\"AMPERE\"}") == '{"arch":"AMPERE"}'
+    assert strip_thinking_blocks('[THINK]reasoning[/THINK]\n{"arch":"AMPERE"}') == '{"arch":"AMPERE"}'
     assert resolve_mistral5_config_for_tier("A100_80GB_NATIVE", repo_root).is_file()
     assert resolve_mistral5_config_for_tier("G4_BLACKWELL_96GB_NATIVE", repo_root).is_file()
     assert resolve_mistral5_config_for_tier("FALLBACK_A100_40GB_USER_APPROVED", repo_root).is_file()
@@ -378,7 +429,9 @@ def _check_end_to_end_mock_pipeline(repo_root: Path) -> ValidationCheck:
     )
     if sanity["total_passed"] != 20:
         failed = [it for it in sanity["items"] if not it["passed"]]
-        return ValidationCheck("Mock E2E Pipeline", False, f"Sanity {sanity['total_passed']}/20 failed: {failed}")
+        return ValidationCheck(
+            "Mock E2E Pipeline", False, f"Sanity {sanity['total_passed']}/20 failed: {failed}"
+        )
 
     with tempfile.TemporaryDirectory() as tmp:
         run_dir = Path(tmp)
@@ -394,7 +447,14 @@ def _check_end_to_end_mock_pipeline(repo_root: Path) -> ValidationCheck:
                     "mtp_ablation": {
                         "enabled": True,
                         "mtp_on": [sweep_c1],
-                        "mtp_off": [{**sweep_c1, "output_throughput_tps": max(1.0, sweep_c1["output_throughput_tps"] / 2.0)}],
+                        "mtp_off": [
+                            {
+                                **sweep_c1,
+                                "output_throughput_tps": max(
+                                    1.0, sweep_c1["output_throughput_tps"] / 2.0
+                                ),
+                            }
+                        ],
                     },
                     "sanity_eval": sanity,
                 },
@@ -404,7 +464,11 @@ def _check_end_to_end_mock_pipeline(repo_root: Path) -> ValidationCheck:
         )
         manifest = build_provenance_manifest(
             tier_status="G4_BLACKWELL_96GB_NATIVE",
-            hardware={"gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition", "vram_mib": 97887, "gpu_uuid": "GPU-mock"},
+            hardware={
+                "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+                "vram_mib": 97887,
+                "gpu_uuid": "GPU-mock",
+            },
             result_files=[res_file],
             sanity_dataset_path=dataset_path,
             repo_root=repo_root,
@@ -418,7 +482,11 @@ def _check_end_to_end_mock_pipeline(repo_root: Path) -> ValidationCheck:
         md = report_path.read_text(encoding="utf-8")
         assert "G4_BLACKWELL_96GB_NATIVE" in md
         assert "Colab G4" in md
-        for png in ("pareto_ttft_vs_throughput.png", "itl_vs_concurrency.png", "mtp_ablation_speedup.png"):
+        for png in (
+            "pareto_ttft_vs_throughput.png",
+            "itl_vs_concurrency.png",
+            "mtp_ablation_speedup.png",
+        ):
             p = run_dir / png
             assert p.is_file() and p.stat().st_size > 1000, f"Missing/empty chart: {png}"
 
@@ -459,7 +527,9 @@ def _check_notebooks_and_shell(repo_root: Path) -> ValidationCheck:
     for sh_path in shell_paths:
         proc = subprocess.run(["bash", "-n", str(sh_path)], capture_output=True, text=True)
         if proc.returncode != 0:
-            return ValidationCheck("Notebooks & Shell", False, f"bash -n failed on {sh_path}: {proc.stderr}")
+            return ValidationCheck(
+                "Notebooks & Shell", False, f"bash -n failed on {sh_path}: {proc.stderr}"
+            )
 
     return ValidationCheck(
         "Notebooks & Shell",
@@ -501,6 +571,72 @@ def _check_markdown_pointers(repo_root: Path) -> ValidationCheck:
     )
 
 
+def _check_repo_hygiene_and_secrets(repo_root: Path) -> ValidationCheck:
+    """Verify full Apache-2.0 license, clean notebooks, and no leaked secrets or personal paths."""
+    issues: list[str] = []
+
+    license_path = repo_root / "LICENSE"
+    if not license_path.is_file():
+        issues.append("Missing LICENSE file")
+    else:
+        lic_text = license_path.read_text(encoding="utf-8")
+        if (
+            "Apache License" not in lic_text
+            or "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION" not in lic_text
+        ):
+            issues.append("LICENSE is missing full Apache-2.0 text")
+
+    for nb_path in sorted((repo_root / "notebooks").glob("*.ipynb")):
+        nb = json.loads(nb_path.read_text(encoding="utf-8"))
+        for idx, cell in enumerate(nb.get("cells", [])):
+            if cell.get("cell_type") != "code":
+                continue
+            if cell.get("outputs") or cell.get("execution_count") is not None:
+                issues.append(f"{nb_path.name} cell {idx} has saved output or execution_count")
+
+    # Build personal-path pattern dynamically so this validator does not self-match.
+    forbidden_patterns: list[tuple[str, re.Pattern[str]]] = [
+        ("github_pat", re.compile(r"ghp_[A-Za-z0-9]{20,}")),
+        ("github_fine_grained_pat", re.compile(r"github_pat_[A-Za-z0-9_]{20,}")),
+        ("hf_token", re.compile(r"hf_[A-Za-z0-9]{20,}")),
+        ("aws_access_key", re.compile(r"AKIA[0-9A-Z]{16}")),
+        ("private_key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+        ("macos_user_path", re.compile(r"/" + r"Users/[A-Za-z0-9._-]+/")),
+    ]
+
+    scan_dirs = ["src", "scripts", "tests", "notebooks", "configs", "deploy", "docs", "prompts"]
+    scan_files = [
+        repo_root / "README.md",
+        repo_root / "report.md",
+        repo_root / "pyproject.toml",
+        repo_root / ".pre-commit-config.yaml",
+        repo_root / ".github" / "workflows" / "ci.yml",
+    ]
+    targets: list[Path] = [p for p in scan_files if p.is_file()]
+    for sub in scan_dirs:
+        sub_path = repo_root / sub
+        if not sub_path.is_dir():
+            continue
+        for p in sorted(sub_path.rglob("*")):
+            if p.is_file() and "__pycache__" not in p.parts and p.suffix not in {".pyc", ".png"}:
+                targets.append(p)
+
+    for path in targets:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        rel = path.relative_to(repo_root)
+        for label, pattern in forbidden_patterns:
+            if pattern.search(text):
+                issues.append(f"{rel}: matched {label}")
+
+    if issues:
+        return ValidationCheck("Repo Hygiene & Secrets", False, "; ".join(issues))
+    return ValidationCheck(
+        "Repo Hygiene & Secrets",
+        True,
+        f"Apache-2.0 OK, clean notebooks, {len(targets)} files scanned (0 leaks)",
+    )
+
+
 def run_all_validations(repo_root: Path | None = None) -> list[ValidationCheck]:
     root = repo_root or Path(__file__).resolve().parents[2]
     return [
@@ -510,6 +646,7 @@ def run_all_validations(repo_root: Path | None = None) -> list[ValidationCheck]:
         _check_end_to_end_mock_pipeline(root),
         _check_notebooks_and_shell(root),
         _check_markdown_pointers(root),
+        _check_repo_hygiene_and_secrets(root),
     ]
 
 

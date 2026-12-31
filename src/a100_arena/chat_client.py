@@ -81,68 +81,70 @@ def stream_chat_turn(
     usage_tokens: int | None = None
     server_tps: float | None = None
 
-    with httpx.Client(timeout=timeout_s, transport=transport) as client:
-        with client.stream("POST", url, headers=headers, json=payload) as resp:
-            if resp.status_code != 200:
-                body = resp.read().decode("utf-8", errors="replace")[:400]
-                raise RuntimeError(f"HTTP {resp.status_code}: {body}")
+    with (
+        httpx.Client(timeout=timeout_s, transport=transport) as client,
+        client.stream("POST", url, headers=headers, json=payload) as resp,
+    ):
+        if resp.status_code != 200:
+            body = resp.read().decode("utf-8", errors="replace")[:400]
+            raise RuntimeError(f"HTTP {resp.status_code}: {body}")
 
-            for line in resp.iter_lines():
-                if not line or not line.startswith("data:"):
-                    continue
-                data_str = line[5:].strip()
-                if data_str == "[DONE]":
-                    break
-                try:
-                    event = json.loads(data_str)
-                except json.JSONDecodeError:
-                    continue
+        for line in resp.iter_lines():
+            if not line or not line.startswith("data:"):
+                continue
+            data_str = line[5:].strip()
+            if data_str == "[DONE]":
+                break
+            try:
+                event = json.loads(data_str)
+            except json.JSONDecodeError:
+                continue
 
-                usage = event.get("usage")
-                if isinstance(usage, dict) and usage.get("completion_tokens"):
-                    usage_tokens = int(usage["completion_tokens"])
-                timings = event.get("timings")
-                if isinstance(timings, dict):
-                    if usage_tokens is None and timings.get("predicted_n"):
-                        usage_tokens = int(timings["predicted_n"])
-                    if timings.get("predicted_per_second"):
-                        server_tps = float(timings["predicted_per_second"])
+            usage = event.get("usage")
+            if isinstance(usage, dict) and usage.get("completion_tokens"):
+                usage_tokens = int(usage["completion_tokens"])
+            timings = event.get("timings")
+            if isinstance(timings, dict):
+                if usage_tokens is None and timings.get("predicted_n"):
+                    usage_tokens = int(timings["predicted_n"])
+                if timings.get("predicted_per_second"):
+                    server_tps = float(timings["predicted_per_second"])
 
-                choices = event.get("choices") or []
-                if not choices:
-                    continue
-                delta = choices[0].get("delta") or {}
+            choices = event.get("choices") or []
+            if not choices:
+                continue
+            delta = choices[0].get("delta") or {}
 
-                reasoning_delta = (delta.get("reasoning_content") or "") + (delta.get("reasoning") or "")
-                if reasoning_delta:
-                    if t_first is None:
-                        t_first = time.perf_counter()
-                    reasoning_parts.append(reasoning_delta)
-                    thinking_chunks += 1
-                    if show_thinking:
-                        out.print(reasoning_delta, end="", style="dim", markup=False)
-                    elif not thinking_notice_shown:
-                        out.print("[thinking...]", end=" ", style="dim")
-                        sys.stdout.flush()
-                        thinking_notice_shown = True
-
-                content_delta = delta.get("content") or ""
-                if content_delta:
-                    if not content_parts:
-                        content_delta = content_delta.lstrip("\r\n")
-                        if not content_delta:
-                            continue
-                        if thinking_notice_shown and not show_thinking:
-                            out.print(f" ({thinking_chunks} chunks)", style="dim")
-                        elif show_thinking and reasoning_parts:
-                            out.print()
-                        if prompt_prefix:
-                            out.print(prompt_prefix, end="")
-                    if t_first is None:
-                        t_first = time.perf_counter()
-                    content_parts.append(content_delta)
-                    out.print(content_delta, end="", markup=False)
+            reasoning_delta = (delta.get("reasoning_content") or "") + (delta.get("reasoning") or "")
+            if reasoning_delta:
+                if t_first is None:
+                    t_first = time.perf_counter()
+                reasoning_parts.append(reasoning_delta)
+                thinking_chunks += 1
+                if show_thinking:
+                    out.print(reasoning_delta, end="", style="dim", markup=False)
+                elif not thinking_notice_shown:
+                    out.print("[thinking...]", end=" ", style="dim")
                     sys.stdout.flush()
+                    thinking_notice_shown = True
+
+            content_delta = delta.get("content") or ""
+            if content_delta:
+                if not content_parts:
+                    content_delta = content_delta.lstrip("\r\n")
+                    if not content_delta:
+                        continue
+                    if thinking_notice_shown and not show_thinking:
+                        out.print(f" ({thinking_chunks} chunks)", style="dim")
+                    elif show_thinking and reasoning_parts:
+                        out.print()
+                    if prompt_prefix:
+                        out.print(prompt_prefix, end="")
+                if t_first is None:
+                    t_first = time.perf_counter()
+                content_parts.append(content_delta)
+                out.print(content_delta, end="", markup=False)
+                sys.stdout.flush()
 
     t_end = time.perf_counter()
     out.print()  # Always emit trailing newline so zsh never prints '%'
@@ -175,12 +177,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--show-thinking", action="store_true", help="Print reasoning tokens dimmed.")
-    parser.add_argument("--once", default=None, help="Send a single prompt and exit (great for demo screenshots).")
+    parser.add_argument(
+        "--once", default=None, help="Send a single prompt and exit (great for demo screenshots)."
+    )
     args = parser.parse_args(argv)
 
     console = Console()
     if not args.base_url or not args.api_key:
-        console.print("[red]Error:[/red] pass --base-url and --api-key (or set A100_BASE_URL / A100_API_KEY).")
+        console.print(
+            "[red]Error:[/red] pass --base-url and --api-key (or set A100_BASE_URL / A100_API_KEY)."
+        )
         return 2
 
     base_url = normalize_base_url(args.base_url)

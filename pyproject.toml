@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "a100-vllm-arena"
 version = "0.1.0"
-description = "Late-2026 A100 (sm_80) vLLM benchmark arena, provenance harness, and Colab-to-bare-metal toolkit."
+description = "A100 (sm_80) and G4 Blackwell (sm_120) vLLM benchmark arena, 40GB llama.cpp fallback, provenance harness, and Colab-to-bare-metal toolkit."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
@@ -17,10 +17,17 @@ dependencies = [
     "matplotlib>=3.8",
 ]
 
+[project.urls]
+Homepage = "https://github.com/iheb24/inference-google-collab"
+Repository = "https://github.com/iheb24/inference-google-collab"
+Issues = "https://github.com/iheb24/inference-google-collab/issues"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
+    "ruff>=0.9",
+    "pre-commit>=4.0",
 ]
 
 [project.scripts]
@@ -33,6 +40,14 @@ a100-validate-cpu = "a100_arena.cpu_validator:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/a100_arena"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 105
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -10,7 +10,6 @@ import platform
 import shutil
 import subprocess
 import threading
-import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -93,9 +92,7 @@ def _is_active_throttle(reason: str) -> bool:
     if not cleaned or cleaned in {"0x0000000000000000", "none", "not active", "[not supported]"}:
         return False
     # Idle / app-clock hints are normal; thermal/power/sw-cap flags indicate throttling.
-    if cleaned in {"0x0000000000000001"}:
-        return False
-    return True
+    return cleaned not in {"0x0000000000000001"}
 
 
 class GpuTelemetrySampler:
@@ -193,9 +190,7 @@ def build_provenance_manifest(
     repo_root: Path | None = None,
 ) -> dict[str, Any]:
     """Assemble a SHA-256 tamper-evident provenance manifest for a benchmark run."""
-    file_hashes = {
-        str(p.name): sha256_file(p) for p in sorted(result_files) if p.is_file()
-    }
+    file_hashes = {str(p.name): sha256_file(p) for p in sorted(result_files) if p.is_file()}
     sanity_sha = (
         sha256_file(sanity_dataset_path)
         if sanity_dataset_path is not None and sanity_dataset_path.is_file()
@@ -247,6 +242,8 @@ def verify_provenance_manifest(manifest_path: Path) -> tuple[bool, list[str]]:
             continue
         actual_hash = sha256_file(target)
         if actual_hash != expected_hash:
-            errors.append(f"SHA-256 mismatch for {rel_name}: expected {expected_hash}, got {actual_hash}")
+            errors.append(
+                f"SHA-256 mismatch for {rel_name}: expected {expected_hash}, got {actual_hash}"
+            )
 
     return (len(errors) == 0, errors)

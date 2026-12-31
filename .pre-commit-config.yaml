@@ -1,0 +1,23 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format --check
+        entry: uv run ruff format --check
+        language: system
+        types: [python]
+      - id: shellcheck
+        name: shellcheck (or bash -n fallback)
+        entry: bash -c 'if command -v shellcheck >/dev/null 2>&1; then shellcheck "$@"; else bash -n "$@"; fi' --
+        language: system
+        files: \.sh$
+      - id: repo-validate-cpu
+        name: a100-validate-cpu (7-stage offline suite)
+        entry: uv run a100-validate-cpu
+        language: system
+        pass_filenames: false

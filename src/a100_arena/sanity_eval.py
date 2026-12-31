@@ -79,7 +79,7 @@ def verify_item(item: dict[str, Any], message: dict[str, Any]) -> tuple[bool, st
         required_args = item.get("required_args", [])
         if not tool_calls:
             return False, "no tool_calls returned"
-        fn = (tool_calls[0].get("function") or {})
+        fn = tool_calls[0].get("function") or {}
         name = fn.get("name")
         if name != expected_tool:
             return False, f"expected tool {expected_tool}, got {name}"
@@ -104,10 +104,7 @@ def verify_item(item: dict[str, Any], message: dict[str, Any]) -> tuple[bool, st
             return False, "JSON root is not an object"
         req = set(item["required_keys"])
         keys = set(obj.keys())
-        if item.get("exact_keys"):
-            ok = keys == req
-        else:
-            ok = req.issubset(keys)
+        ok = keys == req if item.get("exact_keys") else req.issubset(keys)
         return ok, f"expected_keys={sorted(req)} got={sorted(keys)}"
 
     if verifier == "json_equals":

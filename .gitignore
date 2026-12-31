@@ -10,16 +10,26 @@ build/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
 
 # Local caches & third-party clones
 .cache/
 .third_party/
 hf_cache/
+.ipynb_checkpoints/
 
 # Run outputs & logs
 results/runs/
 *.log
-execution.md
+
+# Secrets / environment files
+.env
+.env.*
+*.pem
+*.key
+*.secret
 
 # OS / Editor
 .DS_Store

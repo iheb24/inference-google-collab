@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
 
 import httpx
 
@@ -24,9 +23,9 @@ class _SSEByteStream(httpx.AsyncByteStream):
     async def __aiter__(self):
         for tok in self._tokens:
             chunk = {"choices": [{"delta": {"content": tok}}]}
-            yield f"data: {json.dumps(chunk)}\n\n".encode("utf-8")
+            yield f"data: {json.dumps(chunk)}\n\n".encode()
         usage_chunk = {"choices": [], "usage": {"completion_tokens": len(self._tokens)}}
-        yield f"data: {json.dumps(usage_chunk)}\n\n".encode("utf-8")
+        yield f"data: {json.dumps(usage_chunk)}\n\n".encode()
         yield b"data: [DONE]\n\n"
 
     async def aclose(self) -> None:
@@ -115,7 +114,7 @@ async def test_sse_sweep_reads_llamacpp_timings_and_reasoning():
 
 def test_strip_thinking_blocks():
     assert strip_thinking_blocks("<think>chain of thought</think>\n398") == "398"
-    assert strip_thinking_blocks("[THINK]reasoning[/THINK]\n{\"arch\":\"AMPERE\"}") == '{"arch":"AMPERE"}'
+    assert strip_thinking_blocks('[THINK]reasoning[/THINK]\n{"arch":"AMPERE"}') == '{"arch":"AMPERE"}'
     assert strip_thinking_blocks("plain text") == "plain text"
 
 
@@ -169,9 +168,7 @@ def test_sanity_dataset_schema_and_verifiers():
         verify_item(by_id["const_01"], {"content": '{"gpu":"A100","arch":"SM80","vram_gb":80}'})[0]
         is True
     )
-    assert (
-        verify_item(by_id["const_02"], {"content": "- one\n- two\n- three"})[0] is True
-    )
+    assert verify_item(by_id["const_02"], {"content": "- one\n- two\n- three"})[0] is True
     assert (
         verify_item(
             by_id["const_03"],
@@ -179,9 +176,7 @@ def test_sanity_dataset_schema_and_verifiers():
         )[0]
         is True
     )
-    assert (
-        verify_item(by_id["const_04"], {"content": '{"ttft_ms":1500,"tpot_ms":40}'})[0] is True
-    )
+    assert verify_item(by_id["const_04"], {"content": '{"ttft_ms":1500,"tpot_ms":40}'})[0] is True
 
 
 def test_provenance_manifest_tamper_detection_and_report_generation(tmp_path: Path):

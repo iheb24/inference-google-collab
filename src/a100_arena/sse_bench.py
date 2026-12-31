@@ -204,7 +204,9 @@ async def run_sse_sweep(
         for i in range(num_prompts)
     ]
 
-    limits = httpx.Limits(max_connections=max(64, concurrency * 2), max_keepalive_connections=concurrency)
+    limits = httpx.Limits(
+        max_connections=max(64, concurrency * 2), max_keepalive_connections=concurrency
+    )
     t0 = time.perf_counter()
     async with httpx.AsyncClient(limits=limits, transport=transport) as client:
         tasks = [
@@ -230,9 +232,7 @@ async def run_sse_sweep(
     itls = [v for s in ok_samples if s.itl_list_ms for v in s.itl_list_ms]
     total_out_tokens = sum(s.output_tokens for s in ok_samples)
 
-    good_count = sum(
-        1 for s in ok_samples if s.ttft_ms <= slos.ttft_ms and s.tpot_ms <= slos.tpot_ms
-    )
+    good_count = sum(1 for s in ok_samples if s.ttft_ms <= slos.ttft_ms and s.tpot_ms <= slos.tpot_ms)
 
     return SweepSummary(
         concurrency=concurrency,

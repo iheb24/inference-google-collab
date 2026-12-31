@@ -88,7 +88,7 @@ def _plot_mtp_ablation(records: list[dict[str, Any]], out_path: Path) -> None:
     if labels:
         bars = ax.bar(labels, speedups, color="#2563eb")
         ax.axhline(1.0, color="gray", linestyle="--", linewidth=1)
-        for bar, val in zip(bars, speedups):
+        for bar, val in zip(bars, speedups, strict=False):
             ax.text(
                 bar.get_x() + bar.get_width() / 2,
                 bar.get_height() + 0.04,
@@ -245,8 +245,8 @@ def generate_report(run_dir: Path) -> Path:
             continue
         bc = se.get("by_category") or {}
 
-        def _fmt(cat: str) -> str:
-            d = bc.get(cat)
+        def _fmt(cat: str, by_cat: dict[str, Any] = bc) -> str:
+            d = by_cat.get(cat)
             return f"{d['passed']}/{d['total']}" if d else "—"
 
         lines.append(
@@ -278,7 +278,9 @@ def main(argv: list[str] | None = None) -> int:
         prog="a100-report",
         description="Verify provenance manifest and render Markdown + PNG benchmark report.",
     )
-    parser.add_argument("run_dir", type=Path, help="Directory containing result_*.json and provenance_manifest.json")
+    parser.add_argument(
+        "run_dir", type=Path, help="Directory containing result_*.json and provenance_manifest.json"
+    )
     args = parser.parse_args(argv)
     report_path = generate_report(args.run_dir)
     print(f"Generated report: {report_path}")

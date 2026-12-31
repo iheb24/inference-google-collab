@@ -10,12 +10,16 @@ from a100_arena.gpu_guard import (
     GuardAbortError,
     classify_tier,
     enforce_guard,
-    main as guard_main,
     probe_hardware,
 )
+from a100_arena.gpu_guard import main as guard_main
 
-SMI_A100_80GB = "NVIDIA A100-SXM4-80GB, GPU-80gb, 81920, 400.0, 550.90.07, 92.00.25.00.01, P0, 1410, 1593"
-SMI_A100_40GB = "NVIDIA A100-SXM4-40GB, GPU-40gb, 40960, 400.0, 550.90.07, 92.00.25.00.01, P0, 1410, 1215"
+SMI_A100_80GB = (
+    "NVIDIA A100-SXM4-80GB, GPU-80gb, 81920, 400.0, 550.90.07, 92.00.25.00.01, P0, 1410, 1593"
+)
+SMI_A100_40GB = (
+    "NVIDIA A100-SXM4-40GB, GPU-40gb, 40960, 400.0, 550.90.07, 92.00.25.00.01, P0, 1410, 1215"
+)
 SMI_L4_24GB = "NVIDIA L4, GPU-l4, 23034, 72.0, 550.90.07, 95.04.58.00.00, P0, 2040, 6251"
 
 
@@ -89,7 +93,5 @@ def test_guard_cli_exit_codes():
     assert guard_main(["--simulate-smi", SMI_A100_80GB]) == 0
     assert guard_main(["--simulate-smi", SMI_G4_96GB]) == 0
     assert guard_main(["--simulate-smi", SMI_A100_40GB]) == EXIT_CODE_40GB_REJECTED
-    assert (
-        guard_main(["--simulate-smi", SMI_A100_40GB, "--approve-40gb-fallback"]) == 0
-    )
+    assert guard_main(["--simulate-smi", SMI_A100_40GB, "--approve-40gb-fallback"]) == 0
     assert guard_main(["--simulate-smi", SMI_L4_24GB]) == EXIT_CODE_UNSUPPORTED

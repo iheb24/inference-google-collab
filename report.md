@@ -54,7 +54,7 @@
 
 ## Server Log Notes (`llama-server --moe-cache-fit`)
 
-From the raw Mistral 5 Nano server log (`execution.md`, local only):
+From the Mistral 5 Nano `llama-server` startup and slot timing log:
 
 - **Memory layout:** `--moe-cache-fit` detected `50,677 MiB` total model weights against `40,013 MiB` free VRAM and `82,679 MiB` available RAM. It pinned `46,512 MiB` of routed experts in host RAM using Direct I/O (`-lm dio`) and allocated a **`30,018 MiB`** hot expert cache directly in A100 VRAM (`40,013 free - 4,379 model - 374 context - 4,145 compute - 1,024 margin - 72`).
 - **Resolved flags:** `-cmoe --moe-cache-mib 30018 --moe-cache-host-mib 0 --moe-cache-cpu-share 0.00 -lm dio -t 6 -tb 6 -ub 8192 -b 8192`

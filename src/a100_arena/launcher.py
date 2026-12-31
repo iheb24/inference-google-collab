@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import logging
 import os
@@ -12,7 +13,6 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Literal
 
 import httpx
 
@@ -184,9 +184,7 @@ class ManagedModelServer:
         self.port = port
         self.bare_metal = bare_metal
         self.api_key = api_key
-        self.log_path = log_path or Path(
-            f"server_{cfg.id}_{'mtp_on' if mtp_enabled else 'mtp_off'}.log"
-        )
+        self.log_path = log_path or Path(f"server_{cfg.id}_{'mtp_on' if mtp_enabled else 'mtp_off'}.log")
         self.startup_timeout_s = startup_timeout_s
         self.proc: subprocess.Popen[str] | None = None
         self._log_fh: object | None = None
@@ -262,16 +260,12 @@ class ManagedModelServer:
                 os.killpg(os.getpgid(self.proc.pid), signal.SIGTERM)
                 self.proc.wait(timeout=20)
             except (ProcessLookupError, subprocess.TimeoutExpired):
-                try:
+                with contextlib.suppress(ProcessLookupError):
                     os.killpg(os.getpgid(self.proc.pid), signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
         self.proc = None
         if self._log_fh is not None:
-            try:
+            with contextlib.suppress(Exception):
                 self._log_fh.close()  # type: ignore[union-attr]
-            except Exception:
-                pass
             self._log_fh = None
 
 

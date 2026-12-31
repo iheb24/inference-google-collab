@@ -212,9 +212,7 @@ def benchmark_single_model(
                 model_record["long_context_probe"].append(lc)
 
             # MTP ON slice (reuse warmed server)
-            run_ablation = (
-                profile.mtp_ablation.enabled and mtp_available and not skip_mtp_ablation
-            )
+            run_ablation = profile.mtp_ablation.enabled and mtp_available and not skip_mtp_ablation
             if run_ablation:
                 model_record["mtp_ablation"]["enabled"] = True
                 for conc in profile.mtp_ablation.concurrencies:
@@ -389,9 +387,7 @@ def main(argv: list[str] | None = None) -> int:
         return exc.exit_code
 
     profile = load_arena_profile(args.profile)
-    model_paths = (
-        args.models if args.models is not None else sorted(decision.config_dir.glob("*.yaml"))
-    )
+    model_paths = args.models if args.models is not None else sorted(decision.config_dir.glob("*.yaml"))
     if not model_paths:
         console.print(f"[red]No model YAML configs found in {decision.config_dir}[/red]")
         return 1

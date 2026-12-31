@@ -52,12 +52,11 @@ class ModelConfig(BaseModel):
             arg_lists.append(self.bare_metal_override.extra_vllm_args)
         for args in arg_lists:
             for i, arg in enumerate(args):
-                if arg == "--kv-cache-dtype" and i + 1 < len(args):
-                    if "nvfp4" in args[i + 1].lower():
-                        raise ValueError(
-                            "Blackwell-only --kv-cache-dtype nvfp4 is forbidden on Ampere (sm_80) A100. "
-                            "Use 'fp8' or 'bfloat16'."
-                        )
+                if arg == "--kv-cache-dtype" and i + 1 < len(args) and "nvfp4" in args[i + 1].lower():
+                    raise ValueError(
+                        "Blackwell-only --kv-cache-dtype nvfp4 is forbidden on Ampere (sm_80) A100. "
+                        "Use 'fp8' or 'bfloat16'."
+                    )
                 if "nvfp4" in arg.lower() and "kv-cache-dtype" in arg.lower():
                     raise ValueError(
                         "Blackwell-only --kv-cache-dtype nvfp4 is forbidden on Ampere (sm_80) A100."
@@ -85,9 +84,7 @@ class MtpAblationConfig(BaseModel):
     input_tokens: int = Field(ge=1, default=1024)
     output_tokens: int = Field(ge=1, default=512)
     prompts_per_level: int = Field(ge=1, default=16)
-    modes: list[Literal["mtp_on", "mtp_off"]] = Field(
-        default_factory=lambda: ["mtp_on", "mtp_off"]
-    )
+    modes: list[Literal["mtp_on", "mtp_off"]] = Field(default_factory=lambda: ["mtp_on", "mtp_off"])
 
 
 class SLOConfig(BaseModel):

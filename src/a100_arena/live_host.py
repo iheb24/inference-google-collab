@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import secrets
@@ -141,9 +142,7 @@ class PinggySSHTunnel:
 
         tail = "\n".join(self._recent_lines)
         self.__exit__(None, None, None)
-        raise TimeoutError(
-            f"Timed out waiting {self.startup_timeout_s}s for Pinggy URL. Logs:\n{tail}"
-        )
+        raise TimeoutError(f"Timed out waiting {self.startup_timeout_s}s for Pinggy URL. Logs:\n{tail}")
 
     def __exit__(self, *_: object) -> None:
         if self.proc is not None and self.proc.poll() is None:
@@ -151,10 +150,8 @@ class PinggySSHTunnel:
                 os.killpg(os.getpgid(self.proc.pid), signal.SIGTERM)
                 self.proc.wait(timeout=10)
             except (ProcessLookupError, subprocess.TimeoutExpired):
-                try:
+                with contextlib.suppress(ProcessLookupError):
                     os.killpg(os.getpgid(self.proc.pid), signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
         self.proc = None
 
 
