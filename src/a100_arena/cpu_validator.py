@@ -211,14 +211,24 @@ def _check_config_matrix(repo_root: Path) -> ValidationCheck:
         for p in paths:
             loaded_models.append(load_model_config(p))
 
+    fallback_models = [m for m in loaded_models if m.tier == "fallback_40gb"]
+    for fm in fallback_models:
+        assert fm.backend == "llamacpp_server", f"40GB fallback {fm.id} must use llamacpp_server"
+        assert "--no-mmproj" in fm.llamacpp_args, f"40GB fallback {fm.id} missing --no-mmproj"
+
     m40 = next(m for m in loaded_models if m.id == "mistral5_nano_llamacpp_40gb")
     assert "--moe-cache-fit" in m40.llamacpp_args, "40GB fallback missing --moe-cache-fit"
     assert any("UD-Q4_K_XL" in a for a in m40.llamacpp_args), "40GB fallback missing UD-Q4_K_XL"
     assert m40.mtp_speculative_config is None, "40GB fallback must omit MTP"
 
+    q4_40 = next(m for m in loaded_models if m.id == "qwen4_35b_a3b_llamacpp_40gb")
+    assert "-ot" in q4_40.llamacpp_args and "per_layer_token_embd=CPU" in q4_40.llamacpp_args
+    assert q4_40.mtp_speculative_config is not None
+    assert q4_40.mtp_speculative_config.num_speculative_tokens == 2
+
     profiles = sorted((repo_root / "configs" / "benchmarks").glob("*.yaml"))
-    if len(profiles) < 2:
-        return ValidationCheck("Config Matrix", False, f"Expected >=2 benchmark profiles, got {len(profiles)}")
+    if len(profiles) < 3:
+        return ValidationCheck("Config Matrix", False, f"Expected >=3 benchmark profiles, got {len(profiles)}")
     for p in profiles:
         load_arena_profile(p)
 
@@ -275,10 +285,14 @@ def _check_launch_matrix(repo_root: Path) -> ValidationCheck:
             assert cmd and isinstance(cmd[0], str)
             assert env["HF_XET_HIGH_PERFORMANCE"] == "1"
             assert "HF_HUB_ENABLE_HF_TRANSFER" not in env
-            if mtp and cfg.mtp_speculative_config is not None and cfg.backend != "llamacpp_server":
-                assert "--speculative-config" in cmd
+            if mtp and cfg.mtp_speculative_config is not None:
+                if cfg.backend == "llamacpp_server":
+                    assert "--spec-type" in cmd and "draft-mtp" in cmd
+                else:
+                    assert "--speculative-config" in cmd
             if not mtp:
                 assert "--speculative-config" not in cmd
+                assert "--spec-type" not in cmd
             count += 1
         cmd_auth, _, _ = build_launch_command(cfg, mtp_enabled=False, api_key="sk-test-123")
         assert "--api-key" in cmd_auth and "sk-test-123" in cmd_auth

@@ -36,6 +36,26 @@ def _pkg_version(name: str) -> str | None:
         return None
 
 
+def _llama_server_version() -> str | None:
+    if shutil.which("llama-server") is None:
+        return None
+    try:
+        proc = subprocess.run(
+            ["llama-server", "--version"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        output = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        for line in output.splitlines():
+            stripped = line.strip()
+            if stripped:
+                return stripped
+    except (subprocess.SubprocessError, OSError):
+        return None
+    return None
+
+
 def _git_commit_sha(repo_root: Path | None = None) -> str | None:
     try:
         proc = subprocess.run(
@@ -194,6 +214,7 @@ def build_provenance_manifest(
             "torch": _pkg_version("torch"),
             "vllm": _pkg_version("vllm"),
             "triton": _pkg_version("triton"),
+            "llama_server": _llama_server_version(),
             "huggingface_hub": _pkg_version("huggingface-hub"),
             "hf_xet": _pkg_version("hf-xet"),
             "hf_xet_high_performance": os.environ.get("HF_XET_HIGH_PERFORMANCE", "unset"),

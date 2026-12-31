@@ -296,22 +296,47 @@ def benchmark_single_model(
 
 
 def _purge_hf_hub_cache(console: Console) -> None:
-    """Remove downloaded Hugging Face model folders between runs to stay within Colab's ~200 GB disk."""
+    """Remove cached HF and llama.cpp model files between runs to stay within Colab's ~200 GB disk."""
     env_hub = os.environ.get("HF_HUB_CACHE")
     if env_hub:
         hub_dir = Path(env_hub)
     else:
         hf_home = Path(os.environ.get("HF_HOME") or (Path.home() / ".cache" / "huggingface"))
         hub_dir = hf_home / "hub"
-    if not hub_dir.is_dir():
-        return
-    removed = 0
-    for child in hub_dir.iterdir():
-        if child.is_dir() and child.name.startswith("models--"):
-            shutil.rmtree(child, ignore_errors=True)
-            removed += 1
-    if removed:
-        console.print(f"[dim]Purged {removed} cached HF model dir(s) from {hub_dir}.[/dim]")
+    if hub_dir.is_dir():
+        removed_hf = 0
+        for child in hub_dir.iterdir():
+            if child.is_dir() and child.name.startswith("models--"):
+                shutil.rmtree(child, ignore_errors=True)
+                removed_hf += 1
+        if removed_hf:
+            console.print(f"[dim]Purged {removed_hf} cached HF model dir(s) from {hub_dir}.[/dim]")
+
+    llama_dirs: list[Path] = []
+    if os.environ.get("LLAMA_CACHE"):
+        llama_dirs.append(Path(os.environ["LLAMA_CACHE"]))
+    if os.environ.get("XDG_CACHE_HOME"):
+        llama_dirs.append(Path(os.environ["XDG_CACHE_HOME"]) / "llama.cpp")
+    llama_dirs.append(Path.home() / ".cache" / "llama.cpp")
+
+    seen: set[Path] = set()
+    for ldir in llama_dirs:
+        resolved = ldir.resolve()
+        if resolved in seen or not ldir.is_dir():
+            continue
+        seen.add(resolved)
+        removed_llama = 0
+        for child in ldir.iterdir():
+            if child.is_dir():
+                shutil.rmtree(child, ignore_errors=True)
+            else:
+                try:
+                    child.unlink()
+                except OSError:
+                    continue
+            removed_llama += 1
+        if removed_llama:
+            console.print(f"[dim]Purged {removed_llama} cached llama.cpp item(s) from {ldir}.[/dim]")
 
 
 def main(argv: list[str] | None = None) -> int:

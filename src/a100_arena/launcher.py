@@ -108,6 +108,14 @@ def build_launch_command(
     if cfg.backend == "llamacpp_server":
         if cfg.engine_warning:
             warnings.append(cfg.engine_warning)
+        mtp_args: list[str] = []
+        if mtp_enabled and cfg.mtp_speculative_config is not None:
+            mtp_args = [
+                "--spec-type",
+                "draft-mtp",
+                "--spec-draft-n-max",
+                str(cfg.mtp_speculative_config.num_speculative_tokens),
+            ]
         cmd = [
             cfg.server_binary,
             "--host",
@@ -115,6 +123,7 @@ def build_launch_command(
             "--port",
             str(port),
             *cfg.llamacpp_args,
+            *mtp_args,
             *auth_args,
         ]
         return cmd, env, warnings

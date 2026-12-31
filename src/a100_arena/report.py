@@ -126,6 +126,16 @@ def generate_report(run_dir: Path) -> Path:
     telem = manifest.get("telemetry", {})
     throttle_any = any(t.get("throttled") for t in telem.values() if isinstance(t, dict))
 
+    sw_parts = [
+        f"Python `{sw.get('python')}`",
+        f"PyTorch `{sw.get('torch')}`",
+        f"vLLM `{sw.get('vllm')}`",
+        f"Triton `{sw.get('triton')}`",
+    ]
+    if sw.get("llama_server"):
+        sw_parts.append(f"llama-server `{sw.get('llama_server')}`")
+    sw_parts.append(f"`HF_XET_HIGH_PERFORMANCE={sw.get('hf_xet_high_performance')}`")
+
     lines = [
         "# A100 & G4 vLLM Arena — Benchmark Report",
         "",
@@ -139,8 +149,7 @@ def generate_report(run_dir: Path) -> Path:
         f"- **Power Cap / Driver / VBIOS:** `{hw.get('power_limit_w')} W` | "
         f"`{hw.get('driver_version')}` | `{hw.get('vbios_version')}`",
         f"- **Host RAM:** `{hw.get('host_ram_gib')} GiB`",
-        f"- **Software Stack:** Python `{sw.get('python')}`, PyTorch `{sw.get('torch')}`, "
-        f"vLLM `{sw.get('vllm')}`, Triton `{sw.get('triton')}`, `HF_XET_HIGH_PERFORMANCE={sw.get('hf_xet_high_performance')}`",
+        f"- **Software Stack:** {', '.join(sw_parts)}",
         f"- **Thermal/Power Throttling Detected:** `{'YES' if throttle_any else 'NO'}`",
         f"- **Git Commit:** `{manifest.get('git_commit_sha')}`",
         f"- **Timestamp (UTC):** `{manifest.get('started_at_utc')}` → `{manifest.get('completed_at_utc')}`",

@@ -48,11 +48,19 @@ def test_all_40gb_fallback_configs_load_and_tag_warnings():
     for p in paths:
         cfg = load_model_config(p)
         assert cfg.tier == "fallback_40gb"
+        assert cfg.backend == "llamacpp_server"
+        assert "--no-mmproj" in cfg.llamacpp_args
         assert cfg.engine_warning
     m40 = load_model_config(configs_dir / "mistral5_nano_llamacpp_40gb.yaml")
     assert "--moe-cache-fit" in m40.llamacpp_args
     assert m40.startup_timeout_s == 1200.0
     assert m40.mtp_speculative_config is None
+    q4_40 = load_model_config(configs_dir / "qwen4_35b_a3b_llamacpp_40gb.yaml")
+    assert "-ot" in q4_40.llamacpp_args and "per_layer_token_embd=CPU" in q4_40.llamacpp_args
+    assert q4_40.mtp_speculative_config is not None
+    assert q4_40.mtp_speculative_config.num_speculative_tokens == 2
+    q38_40 = load_model_config(configs_dir / "qwen3_8_27b_llamacpp_40gb.yaml")
+    assert "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL" in q38_40.llamacpp_args
 
 
 def test_all_g4_blackwell_configs_load():

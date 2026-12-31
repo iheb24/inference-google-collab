@@ -13,6 +13,7 @@ server_binary: "llama-server"
 llamacpp_args:
   - "-hf"
   - "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF:UD-Q4_K_XL"
+  - "--no-mmproj"
   - "--alias"
   - "mistral5-nano-40gb"
   - "-ngl"

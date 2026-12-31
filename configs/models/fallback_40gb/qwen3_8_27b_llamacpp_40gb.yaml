@@ -1,0 +1,33 @@
+id: qwen3_8_27b_llamacpp_40gb
+display_name: "Qwen3.8-27B (llama-server UD-Q4_K_XL — 40GB Fallback)"
+architecture: "Dense Hybrid Attention (UD-Q4_K_XL GGUF, 100% GPU resident)"
+tier: "fallback_40gb"
+backend: "llamacpp_server"
+model_repo: "unsloth/Qwen3.8-27B-GGUF"
+served_model_name: "qwen3.8-27b-40gb"
+quantization_note: "UD-Q4_K_XL (~17.5 GiB) via llama-server (-ngl 99, --no-mmproj, 32K ctx, 100% in 40GB VRAM)"
+estimated_vram_gb: 21.0
+estimated_host_ram_gb: 8.0
+startup_timeout_s: 900.0
+server_binary: "llama-server"
+llamacpp_args:
+  - "-hf"
+  - "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL"
+  - "--no-mmproj"
+  - "--alias"
+  - "qwen3.8-27b-40gb"
+  - "-ngl"
+  - "99"
+  - "-fa"
+  - "on"
+  - "--parallel"
+  - "1"
+  - "--jinja"
+  - "-c"
+  - "32768"
+  - "--cache-ram"
+  - "0"
+engine_warning: "FALLBACK_A100_40GB_USER_APPROVED: All-llama.cpp 40GB tier (UD-Q4_K_XL dense baseline, 32K ctx)."
+notes:
+  - "100% GPU-resident dense baseline for apples-to-apples comparison inside the 40GB llama-server tier."
+  - "Uses --no-mmproj to skip downloading/loading the vision projector during text benchmarks."

@@ -110,7 +110,7 @@ uv run a100-report results/runs/<run_id>
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **A100 80GB (`sm_80`)** | `A100_80GB_NATIVE` | `configs/models/a100_80gb/` | SM80-patched `vLLM` + `hf_stream` + `PIECEWISE` | Stock `vLLM` (`BF16`) + `runai_streamer` | Stock `vLLM` (`MXFP4`, `fp8` KV, Engram CPU offload) |
 | **G4 96GB (`RTX PRO 6000 Blackwell, sm_120`)** | `G4_BLACKWELL_96GB_NATIVE` | `configs/models/g4_blackwell_96gb/` | Stock `vLLM` (`load-format mistral`) | Stock `vLLM` (`BF16`) + `runai_streamer` | Stock `vLLM` (`FP8`, `--moe-backend marlin`, Engram CPU offload) |
-| **A100 40GB** *(explicit opt-in)* | `FALLBACK_A100_40GB_USER_APPROVED` | `configs/models/fallback_40gb/` | `llama-server --moe-cache-fit` (`UD-Q4_K_XL`, no MTP) | Stock `vLLM` (`W4A16-AWQ`, 32K) | Stock `vLLM` (`MXFP4`, 32K, Engram CPU offload) |
+| **A100 40GB** *(explicit opt-in)* | `FALLBACK_A100_40GB_USER_APPROVED` | `configs/models/fallback_40gb/` | `llama-server --moe-cache-fit` (`UD-Q4_K_XL`, no MTP) | `llama-server` (`UD-Q4_K_XL`, 32K) | `llama-server` (`UD-Q4_K_XL`, `-ot per_layer_token_embd=CPU`, MTP=2) |
 | **L4 / T4 / other** | Abort (`exit 43`) + unassign | — | Rejected automatically to protect CCUs | — | — |
 
 ---
